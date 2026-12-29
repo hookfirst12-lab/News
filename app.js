@@ -1,0 +1,181 @@
+'use strict';
+// 앱은 그대로 두고, 매일 바뀌는 뉴스는 data 폴더의 날짜 파일 하나에서 읽어 옴
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const DEMO = window.RECONOMY_DEMO; // 시험판에서만 들어 있음
+const mem = {
+  get(k, d) { try { const v = localStorage.getItem('reconomy-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('reconomy-' + k, JSON.stringify(v)); } catch { /* 저장이 막혀 있어도 읽는 데는 지장 없음 */ } },
+};
+const load = async f => { if (DEMO) return DEMO[f]; const r = await fetch('data/' + f + '.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(f); return r.json(); };
+
+// 한국 시간으로 본 오늘
+const korea = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const dayName = d => { const [y, m, n] = d.split('-').map(Number); return `${m}월 ${n}일 ${'일월화수목금토'[new Date(y, m - 1, n).getDay()]}요일`; };
+const starSvg = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>';
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
+
+let news, days = [], tab = '전체', stars = mem.get('stars', []), seen = new Set(mem.get('seen', [])), queue = [], at = 0, from = null;
+const keyOf = x => x.date + ' ' + x.title;
+const isStar = x => stars.some(s => keyOf(s) === keyOf(x));
+function toggleStar(x) { stars = isStar(x) ? stars.filter(s => keyOf(s) !== keyOf(x)) : [x, ...stars]; mem.set('stars', stars); drawList(); }
+function paintStar(b, x) { b.innerHTML = starSvg; b.classList.toggle('starred', isStar(x)); b.setAttribute('aria-pressed', isStar(x)); }
+
+function draw() {
+  $('day').textContent = dayName(news.date);
+  $('sum').replaceChildren(...news.summary.map(t => el('li', '', t)));
+  $('mk').replaceChildren(...news.market.map(m => { const d = el('div'); d.append(el('span', '', m.name), el('strong', '', m.value), el('em', 'p' + m.dir, m.change), el('i', '', m.at)); return d; }));
+  $('mv').replaceChildren(...news.moves.map(([w, t]) => { const p = el('p'); p.append(el('b', '', w), t); return p; }));
+  const stale = !DEMO && news.date !== korea() && news.date === days[0];
+  $('late').hidden = !stale;
+  $('late').textContent = stale ? `오늘 브리핑이 아직 안 왔어요. ${dayName(news.date)} 것을 보여드려요.` : '';
+  $('foot').textContent = `${DEMO ? '눌러보는 시험판이라 날씨는 예시이고, 내용은 12월 29일 오후에 정리한 것이에요. ' : ''}AI가 여러 기사를 읽고 정리했어요. 틀릴 수 있으니 중요한 내용은 원문을 확인해주세요.${news.note ? ' ' + news.note : ''} 날씨: Open-Meteo`;
+  drawList();
+}
+function drawList() {
+  $('tabs').replaceChildren(...['전체', '경제', '해외', '사회', '일정'].map(t => { const b = el('button', t === tab ? 'on' : '', t); b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; drawList(); const y = $('tabs').offsetTop; if (scrollY > y) scrollTo(0, y); }; return b; }));
+  const all = news.items.map(x => ({ ...x, date: news.date })), list = all.filter(x => tab === '전체' || x.cat === tab);
+  const left = all.filter(x => !seen.has(keyOf(x))).length;
+  $('left').textContent = left ? `안 읽은 소식 ${left}개` : '모두 읽었어요';
+  const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i));
+  if (tab === '전체' || tab === '일정') { const u = el('ul', 'plan'); u.append(...news.schedule.map(([w, t]) => { const l = el('li'); l.append(el('b', '', w), el('span', '', t)); return l; })); out.push(u); }
+  $('list').replaceChildren(...out);
+}
+function card(x, list, i) {
+  const c = el('div', 'card' + (seen.has(keyOf(x)) ? ' read' : '')), b = el('button'), s = el('button', 's');
+  b.append(el('span', 'cat c' + x.cat, x.cat), el('h3', '', x.title), el('p', '', x.why));
+  b.onclick = () => openRead(list, i, b);
+  s.setAttribute('aria-label', '별표'); paintStar(s, x); s.onclick = () => toggleStar(x);
+  c.append(b, s);
+  return c;
+}
+
+// ---------- 자세히 보기: 옆으로 밀면 다음 소식 ----------
+function openRead(list, i) {
+  queue = list; at = -1; from = scrollY;
+  $('bar').replaceChildren(...list.map(() => el('i')));
+  $('pages').replaceChildren(...list.map(x => {
+    const p = el('article', 'page'), d = el('div'), part = (h, t) => t && d.append(el('h3', '', h), el('p', '', t));
+    d.append(el('span', 'cat c' + x.cat, x.cat), el('h2', '', x.title));
+    part('무슨 일이에요?', x.body); part('시장은요?', x.market);
+    const w = el('div', 'why'); w.append(el('h3', '', '왜 중요해요?'), el('p', '', x.why)); d.append(w);
+    const s = el('div', 'src');
+    s.append(...(x.sources || []).map(o => { const u = safeUrl(o.url), a = el(u ? 'a' : 'span', '', o.name + (u ? ' 원문' : '')); if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; } return a; }));
+    d.append(s); p.append(d); return p;
+  }));
+  $('read').hidden = false;
+  document.body.style.overflow = 'hidden';
+  $('pages').style.scrollBehavior = 'auto';
+  $('pages').scrollLeft = i * $('pages').clientWidth;
+  turned(i);
+  $('pages').focus({ preventScroll: true });
+}
+function turned(i) {
+  if (i === at || !queue[i]) return;
+  at = i;
+  const x = queue[i];
+  [...$('bar').children].forEach((b, k) => b.classList.toggle('on', k <= i));
+  $('at').textContent = `${i + 1} / ${queue.length}`;
+  paintStar($('rStar'), x);
+  $('prev').style.visibility = i ? '' : 'hidden';
+  $('next').textContent = i === queue.length - 1 ? '다 읽었어요' : '다음';
+  seen.add(keyOf(x)); mem.set('seen', [...seen].slice(-600));
+}
+const go = i => { if (i >= queue.length) return closeRead(); if (i < 0) return; $('pages').children[i].scrollTop = 0; $('pages').scrollTo({ left: i * $('pages').clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+function closeRead() { $('read').hidden = true; document.body.style.overflow = ''; drawList(); scrollTo(0, from); }
+$('pages').addEventListener('scroll', () => { const w = $('pages').clientWidth; if (w && !$('read').hidden) turned(Math.round($('pages').scrollLeft / w)); }, { passive: true });
+addEventListener('resize', () => { if (!$('read').hidden) $('pages').scrollLeft = at * $('pages').clientWidth; });
+$('next').onclick = () => go(at + 1);
+$('prev').onclick = () => go(at - 1);
+$('rClose').onclick = closeRead;
+$('rStar').onclick = () => { toggleStar(queue[at]); paintStar($('rStar'), queue[at]); };
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (!$('sheet').hidden) $('sheet').hidden = true; else if (!$('read').hidden) closeRead(); }
+  if ($('read').hidden || !$('sheet').hidden) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); if (at < queue.length - 1) go(at + 1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); go(at - 1); }
+});
+
+// ---------- 아래에서 올라오는 창: 별표, 지난 브리핑, 보기 설정 ----------
+function sheet(title, ...body) { $('shT').textContent = title; $('shB').replaceChildren(...body); $('sheet').hidden = false; $('shX').focus({ preventScroll: true }); }
+$('shX').onclick = () => { $('sheet').hidden = true; };
+$('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').hidden = true; };
+const row = (t, s, act) => { const b = el('button', 'ln', t); b.append(el('small', '', s)); b.onclick = () => { $('sheet').hidden = true; act(); }; return b; };
+$('bStar').onclick = () => sheet('별표한 소식', ...(stars.length ? stars.map((x, i) => row(x.title, `${dayName(x.date)} · ${x.cat}`, () => openRead(stars, i))) : [el('p', 'none', '나중에 볼 소식의 별을 눌러보세요')]));
+$('bDays').onclick = () => sheet('지난 브리핑', ...days.map(d => row(dayName(d), d === news.date ? '지금 보고 있어요' : '', async () => { try { news = await load(d); tab = '전체'; draw(); scrollTo(0, 0); } catch { sheet('지난 브리핑', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } })), el('p', 'foot', '매일 아침 한 줄씩 쌓여요.'));
+const seg = (k, def, opts, apply) => { const d = el('div', 'seg'); d.append(...opts.map(([v, n]) => { const b = el('button', mem.get(k, def) === v ? 'on' : '', n); b.onclick = () => { mem.set(k, v); look[k] = v; [...d.children].forEach(c => c.classList.toggle('on', c === b)); apply(); }; if (look[k] === v) b.className = 'on'; return b; })); return d; };
+const look = { theme: mem.get('theme', 'auto'), size: mem.get('size', 1) }, night = matchMedia('(prefers-color-scheme:dark)');
+const dress = () => { document.documentElement.classList.toggle('dark', look.theme === 'dark' || (look.theme === 'auto' && night.matches)); document.documentElement.style.setProperty('--z', look.size); };
+night.addEventListener('change', dress);
+
+// ---------- 오늘 날씨: 고른 지역의 위치만 보내서 받아 옴 (Open-Meteo, 가입 없이 무료) ----------
+const PLACES = {
+  '수도권': [['서울', 37.57, 126.98], ['인천', 37.46, 126.71], ['수원', 37.26, 127.03], ['성남', 37.42, 127.13], ['고양', 37.66, 126.83], ['용인', 37.24, 127.18], ['부천', 37.5, 126.77], ['안산', 37.32, 126.83], ['안양', 37.39, 126.95], ['남양주', 37.64, 127.22], ['화성', 37.2, 126.83], ['평택', 36.99, 127.11], ['의정부', 37.74, 127.03], ['파주', 37.76, 126.78], ['김포', 37.62, 126.72]],
+  '강원': [['춘천', 37.88, 127.73], ['원주', 37.34, 127.92], ['강릉', 37.75, 128.88], ['속초', 38.21, 128.59]],
+  '충청': [['대전', 36.35, 127.38], ['세종', 36.48, 127.29], ['청주', 36.64, 127.49], ['충주', 36.99, 127.93], ['천안', 36.82, 127.11], ['아산', 36.79, 127], ['서산', 36.78, 126.45]],
+  '전라': [['광주', 35.16, 126.85], ['전주', 35.82, 127.15], ['군산', 35.97, 126.74], ['익산', 35.95, 126.96], ['목포', 34.81, 126.39], ['여수', 34.76, 127.66], ['순천', 34.95, 127.49]],
+  '경상': [['부산', 35.18, 129.08], ['대구', 35.87, 128.6], ['울산', 35.54, 129.31], ['창원', 35.23, 128.68], ['김해', 35.23, 128.89], ['진주', 35.18, 128.11], ['거제', 34.88, 128.62], ['포항', 36.02, 129.34], ['경주', 35.86, 129.22], ['구미', 36.12, 128.34], ['안동', 36.57, 128.73]],
+  '제주': [['제주', 33.5, 126.53], ['서귀포', 33.25, 126.56]],
+};
+const SKY = {
+  sun: '<circle cx="12" cy="12" r="4.3"/><path d="M12 2.800v2M12 19.200v2M2.8 12h2M19.2 12h2M5.5 5.500l1.4 1.400M17.1 17.100l1.4 1.400M18.5 5.500l-1.4 1.400M6.9 17.100l-1.4 1.4"/>',
+  part: '<path d="M9.5 7.200a3.6 3.6 0 0 1 6.7 1.600M10.8 2.600v1.200M5.9 4.700l.9.900M16.7 4.700l-.9.900M7.5 19.500h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-.6 3.9 3.9 0 0 0 .2 7.600z"/>',
+  cloud: '<path d="M7 18.500h10a4 4 0 0 0 .4-8 5.7 5.7 0 0 0-10.9-.7A4.4 4.4 0 0 0 7 18.500z"/>',
+  fog: '<path d="M4 8h16M6 12h12M4 16h16"/>',
+  rain: '<path d="M7 14.500h10a3.7 3.7 0 0 0 .4-7.4 5.4 5.4 0 0 0-10.4-.6A4 4 0 0 0 7 14.500zM8.5 17.500l-1 3M12.5 17.500l-1 3M16.5 17.500l-1 3"/>',
+  snow: '<path d="M7 14.500h10a3.7 3.7 0 0 0 .4-7.4 5.4 5.4 0 0 0-10.4-.6A4 4 0 0 0 7 14.500zM8 18v.01M12 18v.01M16 18v.01M10 21v.01M14 21v.01"/>',
+  bolt: '<path d="M7 14.500h10a3.7 3.7 0 0 0 .4-7.4 5.4 5.4 0 0 0-10.4-.6A4 4 0 0 0 7 14.500zM12.5 12l-2.5 4.500h3.500L11 21"/>',
+};
+const sky = c => c === 0 ? ['sun', '맑음'] : c === 1 ? ['sun', '대체로 맑음'] : c === 2 ? ['part', '구름 조금'] : c === 3 ? ['cloud', '흐림'] : c < 50 ? ['fog', '안개'] : c < 60 ? ['rain', '이슬비'] : c === 66 || c === 67 ? ['rain', '어는 비'] : c < 70 ? ['rain', '비'] : c < 80 ? ['snow', '눈'] : c < 83 ? ['rain', '소나기'] : c < 90 ? ['snow', '소낙눈'] : ['bolt', '천둥번개'];
+// 미세먼지와 초미세먼지 중 더 나쁜 쪽 (환경부 등급 기준)
+const dust = (a, b) => a == null || b == null ? '' : ['좋음', '보통', '나쁨', '매우 나쁨'][Math.max([30, 80, 150].filter(x => a > x).length, [15, 35, 75].filter(x => b > x).length)];
+const place = () => { const n = mem.get('place', '서울'); return Object.values(PLACES).flat().find(p => p[0] === n) || PLACES['수도권'][0]; };
+const deg = n => Math.round(n) + '°';
+function showWx(w) {
+  const [pic, word] = sky(w.code), b = $('wx'), t = el('span');
+  b.innerHTML = `<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true">${SKY[pic]}</svg>`;
+  t.append(el('b', '', `${w.name} · ${word}`), el('small', '', `지금 ${deg(w.now)} · 체감 ${deg(w.feel)}`), el('small', '', [w.rain == null ? '' : `비나 눈 ${w.rain}%`, w.dust && `미세먼지 ${w.dust}`].filter(Boolean).join(' · ')));
+  b.append(t, el('strong', '', `${deg(w.low)} / ${deg(w.high)}`));
+  b.setAttribute('aria-label', `${t.textContent}, 최저 ${deg(w.low)}, 최고 ${deg(w.high)}. 눌러서 지역 바꾸기`);
+  b.hidden = false;
+}
+async function weather() {
+  const [name, lat, lon] = place();
+  if (DEMO) return showWx({ ...DEMO.weather, name });
+  const old = mem.get('wx', null), fresh = old && old.name === name && old.day === korea();
+  if (fresh) showWx(old); // 받아 오는 동안 조금 전 날씨를 먼저 보여줌
+  if (fresh && Date.now() - old.at < 6e5) return;
+  const ask = async u => { const r = await fetch(u); if (!r.ok) throw new Error('날씨'); return r.json(); }, spot = `latitude=${lat}&longitude=${lon}&timezone=Asia%2FSeoul`;
+  try {
+    const [f, d] = await Promise.all([
+      ask(`https://api.open-meteo.com/v1/forecast?${spot}&current=temperature_2m,apparent_temperature,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1`),
+      ask(`https://air-quality-api.open-meteo.com/v1/air-quality?${spot}&current=pm10,pm2_5`).catch(() => null), // 미세먼지만 안 되면 빼고 보여줌
+    ]);
+    const w = { name, day: korea(), at: Date.now(), code: f.daily.weather_code[0], now: f.current.temperature_2m, feel: f.current.apparent_temperature, low: f.daily.temperature_2m_min[0], high: f.daily.temperature_2m_max[0], rain: f.daily.precipitation_probability_max[0], dust: d ? dust(d.current.pm10, d.current.pm2_5) : '' };
+    if (place()[0] !== name) return; // 그사이 지역을 바꿈
+    mem.set('wx', w); showWx(w);
+  } catch {
+    if (fresh) return;
+    $('wx').replaceChildren(el('small', '', `${name} 날씨를 불러오지 못했어요. 인터넷 연결을 확인해주세요.`)); $('wx').hidden = false;
+  }
+}
+function placePick() {
+  const s = el('select'); s.id = 'place'; s.setAttribute('aria-label', '날씨 지역');
+  for (const [area, list] of Object.entries(PLACES)) { const g = el('optgroup'); g.label = area; g.append(...list.map(([n]) => el('option', '', n))); s.append(g); }
+  s.value = place()[0];
+  s.onchange = () => { mem.set('place', s.value); weather(); };
+  return s;
+}
+const openSet = () => sheet('설정', el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면'), seg('theme', 'auto', [['auto', '폰 설정에 맞춤'], ['light', '밝게'], ['dark', '어둡게']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress));
+$('bSet').onclick = $('wx').onclick = openSet;
+
+async function start() {
+  try { days = await load('index'); news = await load(days[0]); draw(); }
+  catch { $('late').hidden = false; $('late').textContent = '브리핑을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어주세요.'; }
+}
+dress();
+start();
+weather();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) weather(); if (!document.hidden && !DEMO && $('read').hidden && news && news.date === days[0] && news.date !== korea()) start(); });
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

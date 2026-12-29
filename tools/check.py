@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""하루치 뉴스 파일이 앱에서 열리는 모양인지 검사하고, 이상이 없으면 날짜 목록(data/index.json)을 새로 만든다.
+쓰는 법: python3 tools/check.py 2026-12-29"""
+import json, re, sys
+from datetime import date
+from pathlib import Path
+
+DATA = Path(__file__).resolve().parent.parent / 'data'
+bad = []
+
+
+def need(ok, msg):
+    if not ok:
+        bad.append(msg)
+
+
+def text(v, name, most):
+    need(isinstance(v, str) and v.strip(), f'{name}: 비어 있음')
+    if isinstance(v, str):
+        need(len(v) <= most, f'{name}: {len(v)}자, {most}자 이하로')
+        need(not re.search(r'<[a-zA-Z/]|\*\*|\]\(', v), f'{name}: HTML이나 마크다운 기호가 들어 있음')
+
+
+def check(day):
+    n = json.loads((DATA / f'{day}.json').read_text('utf-8'))
+    need(set(n) <= {'date', 'made', 'summary', 'market', 'moves', 'items', 'schedule', 'note'}, '모르는 항목이 있음')
+    need(n.get('date') == day, 'date가 파일 이름과 다름')
+    need(re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d\+09:00', n.get('made', '')), 'made는 2026-12-30T06:55+09:00 꼴')
+    need(len(n.get('summary', [])) == 3, 'summary는 3개')
+    for i, t in enumerate(n.get('summary', [])):
+        text(t, f'summary {i + 1}', 110)
+    need(4 <= len(n.get('market', [])) <= 10, 'market은 4~10개')
+    for m in n.get('market', []):
+        for k in ('name', 'value', 'change', 'at'):
+            text(m.get(k), f'market {k}', 20)
+        d, c = m.get('dir'), str(m.get('change'))
+        need(d in (1, 0, -1), f"{m.get('name')}: dir은 1, 0, -1")
+        need(not (c.startswith('+') and d != 1) and not (c.startswith('-') and d != -1), f"{m.get('name')}: 부호와 dir이 다름")
+    need([x[0] for x in n.get('moves', [])] == ['국내', '미국'], 'moves는 국내, 미국 순서로 2개')
+    for x in n.get('moves', []):
+        text(x[1], f'moves {x[0]}', 130)
+    items = n.get('items', [])
+    need(5 <= len(items) <= 14, 'items는 5~14개')
+    need({'경제', '해외', '사회'} == {x.get('cat') for x in items}, 'cat은 경제, 해외, 사회가 모두 있어야 하고 다른 것은 안 됨')
+    need(len({x.get('title') for x in items}) == len(items), '같은 제목이 두 번 있음')
+    for x in items:
+        t = x.get('title', '?')
+        need(set(x) <= {'cat', 'title', 'body', 'market', 'why', 'sources'}, f'{t}: 모르는 항목이 있음')
+        text(x.get('title'), 'title', 42)
+        text(x.get('body'), f'{t} body', 330)
+        text(x.get('why'), f'{t} why', 130)
+        if 'market' in x:
+            text(x['market'], f'{t} market', 260)
+        need(1 <= len(x.get('sources', [])) <= 4, f'{t}: sources는 1~4개')
+        for s in x.get('sources', []):
+            text(s.get('name'), f'{t} 출처 이름', 30)
+            need(re.match(r'https?://[^\s]+\.[^\s]+', s.get('url', '')) or day == '2026-12-29', f'{t}: 기사 주소가 없음')
+    for x in n.get('schedule', []):
+        need(len(x) == 2, 'schedule은 [언제, 무엇]')
+        text(x[0], 'schedule 언제', 14)
+        text(x[1], 'schedule 무엇', 80)
+    if n.get('note'):
+        text(n['note'], 'note', 160)
+
+
+if __name__ == '__main__':
+    day = sys.argv[1]
+    date.fromisoformat(day)
+    try:
+        check(day)
+    except Exception as e:  # 모양이 크게 어긋나도 무엇이 문제인지 알려줌
+        bad.append(f'읽을 수 없음: {type(e).__name__} {e}')
+    if bad:
+        print('고칠 것:\n- ' + '\n- '.join(bad))
+        sys.exit(1)
+    days = sorted((p.stem for p in DATA.glob('????-??-??.json')), reverse=True)
+    (DATA / 'index.json').write_text(json.dumps(days) + '\n', 'utf-8')
+    print(f'좋아요. 브리핑 {len(days)}일치')

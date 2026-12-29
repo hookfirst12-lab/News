@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>RECONOMY</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Look back. Think ahead.">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RECONOMY">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12161d" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <div class="top"><div><h1 class="logo"><b>RE</b>CONOMY</h1><p class="tag">Look back. Think ahead.</p></div>
+    <div class="icons">
+      <button id="bStar" aria-label="별표한 소식"><svg viewBox="0 0 24 24" width="23" height="23"><path d="M12 3.500l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button>
+      <button id="bDays" aria-label="지난 브리핑"><svg viewBox="0 0 24 24" width="23" height="23"><path d="M5 5.500h14a1.5 1.5 0 0 1 1.5 1.500v11.500A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.500V7A1.5 1.5 0 0 1 5 5.500zM3.5 10h17M8 3v4M16 3v4"/></svg></button>
+      <button id="bSet" aria-label="설정"><svg viewBox="0 0 24 24" width="23" height="23"><path d="M4 7.500h8M17 7.500h3M4 16.500h3M12 16.500h8"/><circle cx="14.5" cy="7.5" r="2.5"/><circle cx="9.5" cy="16.5" r="2.5"/></svg></button>
+    </div></div>
+  <div class="when"><h2 id="day"></h2><span id="left"></span></div>
+  <p class="late" id="late" hidden></p>
+  <button class="wx" id="wx" hidden></button>
+  <section class="sum"><h3>30초 요약</h3><ul id="sum"></ul></section>
+  <div class="mk" id="mk"></div><div class="mv" id="mv"></div>
+  <nav class="tabs" id="tabs"></nav><div id="list"></div><p class="foot" id="foot"></p>
+</main>
+<section id="read" role="dialog" aria-modal="true" aria-label="자세히 보기" hidden>
+  <div class="bar" id="bar"></div>
+  <div class="rt"><span id="at"></span><div><button id="rStar" aria-label="별표"></button><button id="rClose" aria-label="닫기"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <div id="pages" tabindex="0" aria-label="소식"></div>
+  <div class="go"><button id="prev">이전</button><button id="next">다음</button></div>
+</section>
+<div id="sheet" role="dialog" aria-modal="true" hidden><div><div class="sh"><h2 id="shT"></h2><button id="shX">닫기</button></div><div id="shB"></div></div></div>
+<script src="app.js"></script>
+</body>
+</html>
