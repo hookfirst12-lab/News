@@ -46,8 +46,9 @@ def check(day):
     need(len({x.get('title') for x in items}) == len(items), '같은 제목이 두 번 있음')
     for x in items:
         t = x.get('title', '?')
-        need(set(x) <= {'cat', 'title', 'body', 'market', 'why', 'sources'}, f'{t}: 모르는 항목이 있음')
+        need(set(x) <= {'cat', 'title', 'short', 'body', 'market', 'why', 'sources'}, f'{t}: 모르는 항목이 있음')
         text(x.get('title'), 'title', 42)
+        text(x.get('short'), f'{t} short', 45)
         text(x.get('body'), f'{t} body', 330)
         text(x.get('why'), f'{t} why', 130)
         if 'market' in x:

@@ -80,7 +80,7 @@ function draw() {
   // 이름표는 두 장 모두 같은 자리, 내용은 남는 공간의 가운데
   const fill = (page, name, ...body) => { const mid = el('div', 'mid'); mid.append(...body); page.append(el('h3', '', name), mid); };
   fill(one, 'Bottom line', el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), tail(t)); return p; }));
-  if (w) { const two = el('div', 'slide'), all = el('button', 'all', '단어장 보기'); all.onclick = openWords; fill(two, 'Word of the day', el('p', 'line', w.term), el('p', '', tail(w.mean)), el('p', '', tail(w.now))); two.append(all); slides.push(two); }
+  if (w) { const two = el('div', 'slide'), all = el('button', 'all', '단어장 보기'); all.onclick = () => openBox('단어장'); fill(two, 'Word of the day', el('p', 'line', w.term), el('p', '', tail(w.mean)), el('p', '', tail(w.now))); two.append(all); slides.push(two); }
   $('sum').replaceChildren(...slides); $('sum').scrollLeft = 0; $('sumN').hidden = slides.length < 2; sumPage();
   layRail(); rail.x = 0; rail.v = 0; rail.rest = performance.now() + 1800;
   $('mk').setAttribute('aria-label', 'Markets. 눌러서 전체 지수와 움직인 이유 보기');
@@ -96,8 +96,6 @@ function drawList() {
   $('tabs').replaceChildren(...['빅뉴스', '경제', '해외', '사회', ...(news.schedule.length ? ['일정'] : [])].map(t => { const b = el('button', t === tab ? 'on' : '', t); b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; more = false; drawList(); toList(); }; return b; }));
   const all = news.items.map(x => ({ ...x, date: news.date })), big = Math.min(news.big || 4, all.length), home = tab === '빅뉴스';
   const list = home ? all.slice(0, more ? all.length : big) : all.filter(x => x.cat === tab); // 앞에서부터 중요한 순서
-  const left = all.filter(x => !seen.has(keyOf(x))).length;
-  $('tabs').append(el('span', '', left ? `${left}개 남음` : '다 읽음'));
   const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home && !i, home ? all.slice(list.length) : []));
   if (home && list.length < all.length) { const m = el('button', 'more', `다른 뉴스 ${all.length - list.length}개 더 보기`); m.onclick = () => { more = true; drawList(); }; out.push(m); }
   if (tab === '일정') out.push(plan());
@@ -121,11 +119,10 @@ function plan() {
   return box;
 }
 function card(x, list, i, lead, rest) {
-  const c = el('div', 'card' + (lead ? ' lead' : '') + (seen.has(keyOf(x)) ? ' read' : '')), b = el('button'), s = el('button', 's');
-  b.append(el('span', 'cat c' + x.cat, x.cat), el('h3', '', neat(x.title)), el('p', '', lead ? x.body : tail(x.why)));
+  const c = el('div', 'card' + (lead ? ' lead' : '') + (seen.has(keyOf(x)) ? ' read' : '')), b = el('button');
+  b.append(el('span', 'cat c' + x.cat, x.cat), el('h3', '', neat(x.title)), el('p', '', tail(x.short || x.why)));
   b.onclick = () => openRead(list, i, rest);
-  s.setAttribute('aria-label', '별표'); paintStar(s, x); s.onclick = () => toggleStar(x);
-  c.append(b, s);
+  c.append(b);
   return c;
 }
 
@@ -189,21 +186,35 @@ function sheet(title, ...body) { $('shT').textContent = title; $('shB').replaceC
 $('shX').onclick = () => { $('sheet').hidden = true; };
 $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').hidden = true; };
 const row = (t, s, act) => { const b = el('button', 'ln', t); b.append(el('small', '', s)); b.onclick = () => { $('sheet').hidden = true; act(); }; return b; };
-$('bStar').onclick = () => sheet('별표한 뉴스', ...(stars.length ? stars.map((x, i) => row(x.title, `${dayName(x.date)} · ${x.cat}`, () => openRead(stars, i))) : [el('p', 'none', '다시 보고 싶은 뉴스에 별표를 눌러보세요')]));
-$('bDays').onclick = () => sheet('지난 브리핑', ...days.map(d => row(dayName(d), d === news.date ? '보는 중' : '', async () => { try { news = await load(d); tab = '빅뉴스'; more = false; draw(); scrollTo(0, 0); } catch { sheet('지난 브리핑', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } })), el('p', 'foot', '매일 아침 하나씩 쌓여요.'));
+// 보관함: 별표한 뉴스, 지난 브리핑, 단어장을 한곳에서
+const starList = () => stars.length ? stars.map((x, i) => row(x.title, `${dayName(x.date)} · ${x.cat}`, () => openRead(stars, i))) : [el('p', 'none', '뉴스를 열고 별표를 누르면 여기에 모여요')];
+const dayList = () => days.map(d => row(dayName(d), d === news.date ? '보는 중' : '', async () => { try { news = await load(d); tab = '빅뉴스'; more = false; draw(); scrollTo(0, 0); } catch { sheet('보관함', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } }));
+async function openBox(now = '지난 브리핑') {
+  const body = el('div', 'boxed'), bar = el('div', 'seg'), names = ['지난 브리핑', '별표', '단어장'];
+  let turn = 0;
+  const pick = async name => {
+    const my = ++turn;
+    [...bar.children].forEach(b => { const on = b.textContent === name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    const parts = name === '별표' ? starList() : name === '단어장' ? await wordList() : dayList();
+    if (my === turn) body.replaceChildren(...parts);
+  };
+  bar.append(...names.map(t => { const b = el('button', '', t); b.onclick = () => pick(t); return b; }));
+  sheet('보관함', bar, body); $('sheet').firstElementChild.scrollTop = 0;
+  await pick(now);
+}
+$('bBox').onclick = () => openBox();
 // 단어장: 날마다 나온 경제 단어를 모은 파일(data/words.json)을 읽어 옴
-async function openWords() {
+async function wordList() {
   let words;
-  try { words = DEMO ? [] : await load('words'); } catch { return sheet('단어장', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); }
+  try { words = DEMO ? [] : await load('words'); } catch { return [el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')]; }
   const list = el('div'), find = el('input'); find.type = 'search'; find.placeholder = '단어 찾기'; find.setAttribute('aria-label', '단어 찾기');
   const fill = () => {
     const q = find.value.replace(/\s/g, '').toLowerCase(), hit = words.filter(w => !q || (w.term + w.mean).replace(/\s/g, '').toLowerCase().includes(q));
     list.replaceChildren(...(hit.length ? hit.map(w => { const d = el('div', 'wi'), h = el('h4', '', w.term); h.append(el('small', '', dayName(w.date))); d.append(h, el('p', '', tail(w.mean)), el('p', 'now', tail(w.now))); return d; }) : [el('p', 'none', '찾는 단어가 없어요')]));
   };
   find.oninput = fill; fill();
-  sheet(`단어장 · ${words.length}개`, ...(words.length > 5 ? [find] : []), list);
+  return [...(words.length > 5 ? [find] : []), list];
 }
-$('bWord').onclick = openWords;
 const seg = (k, def, opts, apply) => { const d = el('div', 'seg'); d.append(...opts.map(([v, n]) => { const b = el('button', mem.get(k, def) === v ? 'on' : '', n); b.onclick = () => { mem.set(k, v); look[k] = v; [...d.children].forEach(c => c.classList.toggle('on', c === b)); apply(); }; if (look[k] === v) b.className = 'on'; return b; })); return d; };
 const look = { theme: mem.get('theme', 'light'), size: mem.get('size', 1) }, night = matchMedia('(prefers-color-scheme:dark)');
 const dress = () => { const dark = look.theme === 'dark' || (look.theme === 'auto' && night.matches); document.documentElement.classList.toggle('dark', dark); document.querySelector('meta[name=theme-color]').content = dark ? '#12161d' : '#f3f5f8'; document.documentElement.style.setProperty('--z', look.size); };
