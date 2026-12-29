@@ -62,10 +62,19 @@ function rollRail(now) {
 }
 addEventListener('resize', () => { if (news) layRail(); });
 
+const sumAt = () => Math.round($('sum').scrollLeft / ($('sum').clientWidth || 1));
+function sumPage() { $('sumN').textContent = `${sumAt() + 1}/${$('sum').children.length}`; $('sumN').setAttribute('aria-label', sumAt() ? '요약으로 돌아가기' : '오늘의 경제 단어 보기'); }
+$('sum').addEventListener('scroll', sumPage, { passive: true });
+$('sumN').onclick = () => $('sum').scrollTo({ left: sumAt() ? 0 : $('sum').clientWidth, behavior: calm.matches ? 'auto' : 'smooth' });
+
 function draw() {
   $('day').textContent = dayName(news.date);
   const b = news.brief || { line: news.summary.join(' ') }; // 예전 모양으로 저장된 날도 읽을 수 있게
-  $('sum').replaceChildren(el('h3', '', 'Bottom line'), el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), t); return p; }));
+  // 옆으로 밀면 두 번째 장에 오늘의 경제 단어
+  const one = el('div', 'slide'), slides = [one], w = news.word;
+  one.append(el('h3', '', 'Bottom line'), el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), t); return p; }));
+  if (w) { const two = el('div', 'slide'), all = el('button', 'all', '단어장 보기'); all.onclick = openWords; two.append(el('h3', '', 'Word of the day'), el('p', 'line', w.term), el('p', '', w.mean), el('p', '', w.now), all); slides.push(two); }
+  $('sum').replaceChildren(...slides); $('sum').scrollLeft = 0; $('sumN').hidden = slides.length < 2; sumPage();
   layRail(); rail.x = 0; rail.v = 0; rail.rest = performance.now() + 1800;
   $('mk').setAttribute('aria-label', '시장 숫자. 눌러서 전체 숫자와 움직인 이유 보기');
   const grid = el('dl'); grid.append(...news.market.map(m => { const d = el('div'), v = el('dd'); v.append(el('b', '', m.value), el('em', 'p' + m.dir, m.change)); const n = el('dt', '', m.name); n.append(el('small', '', m.at)); d.append(n, v); return d; }));
@@ -73,7 +82,7 @@ function draw() {
   const stale = !DEMO && news.date !== korea() && news.date === days[0];
   $('late').hidden = !stale;
   $('late').textContent = stale ? `오늘 브리핑이 아직 안 왔어요. ${dayName(news.date)} 것을 보여드려요.` : '';
-  $('foot').textContent = 'AI가 여러 기사를 읽고 정리해서 틀릴 수 있어요.';
+  $('foot').textContent = 'AI가 여러 기사를 읽고 정리했어요.';
   drawList();
 }
 function drawList() {
@@ -84,7 +93,6 @@ function drawList() {
   $('tabs').append(el('span', '', left ? `안 읽음 ${left}` : '다 읽음'));
   const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home && !i));
   if (home && list.length < all.length) { const m = el('button', 'more', `다른 소식 ${all.length - list.length}개 더 보기`); m.onclick = () => { more = true; drawList(); }; out.push(m); }
-  if (home && news.word) { const w = news.word, box = el('section', 'word'); const all = el('button', 'all', '단어장'); all.onclick = openWords; box.append(all, el('h3', '', '오늘의 경제 단어'), el('h4', '', w.term), el('p', '', w.mean), el('p', 'now', w.now)); out.push(box); }
   if (tab === '일정') { const u = el('ul'), box = el('section', 'plan'); u.append(...news.schedule.map(([w, t]) => { const l = el('li'); l.append(el('b', '', w), el('span', '', t)); return l; })); box.append(el('h3', '', '오늘 볼 일정'), u); out.push(box); }
   $('list').replaceChildren(...out);
   $('list').style.minHeight = home ? '' : `calc(100dvh - ${$('tabs').offsetHeight + $('foot').offsetHeight + stuck() + 60}px)`; // 소식이 적은 칸도 위까지 올라오게
