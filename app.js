@@ -98,9 +98,25 @@ function drawList() {
   $('tabs').append(el('span', '', left ? `${left}개 남음` : '다 읽음'));
   const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home && !i));
   if (home && list.length < all.length) { const m = el('button', 'more', `다른 뉴스 ${all.length - list.length}개 더 보기`); m.onclick = () => { more = true; drawList(); }; out.push(m); }
-  if (tab === '일정') { const u = el('ul'), box = el('section', 'plan'); u.append(...news.schedule.map(([w, t]) => { const l = el('li'); l.append(el('b', '', w), el('span', '', t)); return l; })); box.append(el('h3', '', '주요 일정'), u); out.push(box); }
+  if (tab === '일정') out.push(plan());
   $('list').replaceChildren(...out);
   $('list').style.minHeight = home ? '' : `calc(100dvh - ${$('tabs').offsetHeight + $('foot').offsetHeight + stuck() + 60}px)`; // 소식이 적은 칸도 위까지 올라오게
+}
+// 주요 일정: 같은 날끼리 묶어서 날짜는 위에 한 번, 시각은 오른쪽 끝에
+function plan() {
+  const box = el('section', 'plan'), [y, m] = news.date.split('-').map(Number), tomorrow = new Date(Date.parse(korea()) + 864e5).toISOString().slice(0, 10);
+  box.append(el('h3', '', '주요 일정'));
+  let last = '', day;
+  for (const [t, what] of news.schedule) {
+    const [, mo, d, time] = /^(\d+)\.(\d+)\.\s*(.*)$/.exec(t) || [, 0, 0, t], key = `${+mo < m ? y + 1 : y}-${String(mo).padStart(2, 0)}-${String(d).padStart(2, 0)}`;
+    if (key !== last) {
+      day = el('div', 'day'); last = key;
+      if (+mo) { const h = el('h4', '', dayName(key)), near = key === korea() ? '오늘' : key === tomorrow ? '내일' : ''; if (near) h.append(el('em', '', near)); day.append(h); }
+      box.append(day);
+    }
+    const p = el('p', '', what); if (time) p.append(el('time', '', time)); day.append(p);
+  }
+  return box;
 }
 function card(x, list, i, lead) {
   const c = el('div', 'card' + (lead ? ' lead' : '') + (seen.has(keyOf(x)) ? ' read' : '')), b = el('button'), s = el('button', 's');
