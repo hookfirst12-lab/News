@@ -57,7 +57,7 @@ def check(day):
     need([x[0] for x in n.get('moves', [])] == ['국내', '미국'], 'moves는 국내, 미국 순서로 2개')
     for x in n.get('moves', []):
         text(x[1], f'moves {x[0]}', 130)
-        need('(' not in x[1], f'moves {x[0]}: 괄호 설명 없이, 어려운 말은 쉬운 말로 바꿔 쓰기')
+        need('(' not in x[1], f'moves {x[0]}: 괄호 설명 빼기 (순매도, 순매수 같은 시장 용어는 그대로)')
     items = n.get('items', [])
     need(5 <= len(items) <= 14, 'items는 5~14개')
     need(n.get('big') in (3, 4, 5), 'big은 3, 4, 5 중 하나')
