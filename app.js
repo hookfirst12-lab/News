@@ -166,7 +166,37 @@ function placePick() {
   s.onchange = () => { mem.set('place', s.value); weather(); };
   return s;
 }
-const openSet = () => sheet('설정', el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정에 맞춤']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress));
+// ---------- 아침 알림: 이 폰의 등록 코드를 만들어 보여줌 (보내는 일은 GitHub가 함) ----------
+const PUSH_KEY = 'BIzTQDvfNOjGMVxx7quplpcS6iB63e5EjKL9YvLKO6z8hB0Sy3Cua841dxCeMnVeGM87t4bjDnqwQOTUn55YqrU'; // 공개해도 되는 쪽 열쇠
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const codeOf = s => 'RE1.' + b64(new TextEncoder().encode(JSON.stringify([s.endpoint, b64(s.getKey('p256dh')), b64(s.getKey('auth'))])));
+async function pushBox(box) {
+  const say = t => el('p', 'hint', t), btn = (t, act, cls) => { const b = el('button', cls || 'act', t); b.onclick = act; return b; };
+  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return box.replaceChildren(say('홈 화면에 추가한 앱으로 열면 켤 수 있어요. 아이폰은 iOS 16.4 이상이어야 해요.'));
+  if (Notification.permission === 'denied') return box.replaceChildren(say('폰 설정에서 이 앱의 알림이 막혀 있어요. 폰의 설정 → 알림에서 RECONOMY를 켜고 다시 열어주세요.'));
+  const reg = await navigator.serviceWorker.getRegistration(), had = reg && await reg.pushManager.getSubscription();
+  if (!had) {
+    if (mem.get('push', '')) box.replaceChildren(say('알림 등록이 풀렸어요. 다시 켜고 새 코드를 보내주세요.')); else box.replaceChildren(say('아침 브리핑이 올라오면 알려드려요.'));
+    const on = btn('알림 켜기', async () => {
+      on.disabled = true; on.textContent = '켜는 중…';
+      try {
+        if (await Notification.requestPermission() !== 'granted') return pushBox(box);
+        const sub = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: PUSH_KEY });
+        mem.set('push', codeOf(sub)); pushBox(box);
+      } catch { on.disabled = false; on.textContent = '알림 켜기'; box.querySelector('.hint').textContent = '알림을 켜지 못했어요. 인터넷 연결을 확인하고 다시 눌러주세요.'; }
+    });
+    return box.append(on);
+  }
+  const code = codeOf(had), changed = mem.get('push', code) !== code, area = el('textarea', 'code');
+  area.readOnly = true; area.value = code; area.rows = 3; area.setAttribute('aria-label', '등록 코드'); area.onfocus = () => area.select();
+  const copy = btn('코드 복사', async () => {
+    try { await navigator.clipboard.writeText(code); } catch { area.focus(); area.select(); if (!document.execCommand('copy')) { copy.textContent = '코드를 길게 눌러 복사해주세요'; return; } }
+    copy.textContent = '복사했어요'; mem.set('push', code);
+  });
+  box.replaceChildren(say(changed ? '등록 코드가 바뀌었어요. 새 코드를 다시 보내주세요.' : '이 폰은 준비됐어요. 아래 코드를 앱을 만든 사람에게 보내면 알림이 시작돼요.'), area, copy, btn('알림 끄기', async () => { try { await had.unsubscribe(); mem.set('push', ''); } catch { /* 그대로 둠 */ } pushBox(box); }, 'off'));
+}
+const pushPart = () => { const box = el('div', 'push'); box.append(el('p', 'hint', '확인하는 중…')); pushBox(box).catch(() => box.replaceChildren(el('p', 'hint', '알림 상태를 확인하지 못했어요. 앱을 닫았다가 다시 열어주세요.'))); return box; };
+const openSet = () => sheet('설정', el('h3', '', '아침 알림'), pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정에 맞춤']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress));
 $('bSet').onclick = $('wx').onclick = openSet;
 
 async function start() {

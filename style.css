@@ -27,3 +27,8 @@ h1,h2,h3,p,ul{margin:0;padding:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .wx{display:flex;align-items:center;gap:13px;width:100%;background:var(--card);border-radius:20px;padding:13px 16px;margin-bottom:10px;line-height:1.4}.wx>svg{flex:none;color:var(--key)}.wx>span{flex:1}.wx b{display:block;font-size:calc(16px*var(--z))}.wx small{display:block;font-size:calc(14px*var(--z));color:var(--sub)}.wx strong{flex:none;font-size:calc(17px*var(--z));font-variant-numeric:tabular-nums;white-space:nowrap}
 select{width:100%;height:48px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);font:16px/1.4 inherit;font-size:16px;padding:0 14px}
+.push .hint{margin:0 0 10px;font-size:14px;line-height:1.55;color:var(--sub)}
+.push button{display:block;width:100%;height:46px;border-radius:14px;text-align:center;font-size:15px}
+.push .act{background:var(--navy);color:var(--on);font-weight:600}
+.push .off{color:var(--sub)}
+.push .code{display:block;width:100%;box-sizing:border-box;margin:0 0 10px;padding:12px 14px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);font:13px/1.5 ui-monospace,monospace;word-break:break-all;resize:none}

@@ -20,3 +20,13 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method === 'GET' && u.origin === location.origin && u.href.startsWith(self.registration.scope)) e.respondWith(answer(e.request));
 });
+// ---------- 아침 알림 ----------
+self.addEventListener('push', e => {
+  let n = {};
+  try { n = e.data.json(); } catch { /* 내용이 없어도 알림은 띄움 */ }
+  e.waitUntil(self.registration.showNotification(n.title || 'RECONOMY', { body: n.body || '오늘 브리핑이 왔어요.', icon: 'icon.png', tag: n.tag || 'reconomy', lang: 'ko' }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(all => { const w = all.find(c => c.url.startsWith(self.registration.scope)); return w ? w.focus() : self.clients.openWindow('./'); }));
+});

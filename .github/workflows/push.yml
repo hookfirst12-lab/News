@@ -1,0 +1,37 @@
+# 새 뉴스 파일이 올라오면 등록된 폰으로 알림을 보냄. 열쇠와 폰 코드는 Secrets에만 있음
+name: 알림 보내기
+on:
+  push:
+    branches: [main]
+    paths: ['data/20*.json']
+  workflow_dispatch:
+    inputs:
+      phone:
+        description: 시험 알림을 보낼 폰 번호 (PUSH_1이면 1)
+        type: choice
+        options: ['1', '2', '3', '4', '5', '6', '7', '8']
+        default: '1'
+permissions:
+  contents: read
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node tools/push.mjs
+        env:
+          BEFORE: ${{ github.event.before }}
+          TEST_PHONE: ${{ inputs.phone }}
+          VAPID_KEY: ${{ secrets.VAPID_KEY }}
+          PUSH_1: ${{ secrets.PUSH_1 }}
+          PUSH_2: ${{ secrets.PUSH_2 }}
+          PUSH_3: ${{ secrets.PUSH_3 }}
+          PUSH_4: ${{ secrets.PUSH_4 }}
+          PUSH_5: ${{ secrets.PUSH_5 }}
+          PUSH_6: ${{ secrets.PUSH_6 }}
+          PUSH_7: ${{ secrets.PUSH_7 }}
+          PUSH_8: ${{ secrets.PUSH_8 }}
