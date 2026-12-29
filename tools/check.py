@@ -34,6 +34,8 @@ def check(day):
         for k in ('name', 'value', 'change', 'at'):
             text(m.get(k), f'market {k}', 20)
         d, c = m.get('dir'), str(m.get('change'))
+        need(re.fullmatch(r'[+-][\d,.]*[1-9][\d,.]*(%p|%|원|달러)|0(\.0+)?(%p|%|원|달러)|휴장', c),
+             f"{m.get('name')} change '{c}': 말로 쓰지 말고 +1.93%, -5.5원, 0.00%p, 휴장 꼴로. 국채 금리는 %p로 소수 둘째 자리까지, 0.005%p보다 작게 움직였으면 0.00%p와 dir 0")
         need(d in (1, 0, -1), f"{m.get('name')}: dir은 1, 0, -1")
         need(not (c.startswith('+') and d != 1) and not (c.startswith('-') and d != -1), f"{m.get('name')}: 부호와 dir이 다름")
     need([x[0] for x in n.get('moves', [])] == ['국내', '미국'], 'moves는 국내, 미국 순서로 2개')

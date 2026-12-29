@@ -32,7 +32,7 @@ const toList = () => scrollTo({ top: $('list').offsetTop - $('tabs').offsetHeigh
 // ---------- 시장 숫자: 한 줄로 천천히 흐르고, 손으로 밀 수도 있음 ----------
 const rail = { x: 0, one: 0, hold: false, rest: 0, v: 0, last: 0 };
 function layRail() {
-  const lane = $('rail'), set = () => { const s = el('span', 'lap'); s.append(...news.market.map(m => { const d = el('span'); d.append(m.name, el('b', '', m.value), el('em', 'p' + m.dir, m.change)); return d; })); return s; };
+  const lane = $('rail'), set = () => { const s = el('span', 'lap'); s.append(...news.market.map(m => { const d = el('span'); d.append(el('i', '', m.name), el('b', '', m.value), el('em', 'p' + m.dir, m.change)); return d; })); return s; };
   lane.replaceChildren(set());
   rail.one = lane.firstChild.getBoundingClientRect().width;
   if (rail.one) for (let n = Math.ceil(lane.parentNode.clientWidth / rail.one); n > 0; n--) lane.append(set()); // 끊김 없이 이어지도록 뒤에 더 붙임
@@ -96,7 +96,7 @@ function drawList() {
   $('tabs').replaceChildren(...['빅뉴스', '경제', '해외', '사회', ...(news.schedule.length ? ['일정'] : [])].map(t => { const b = el('button', t === tab ? 'on' : '', t); b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; more = false; drawList(); toList(); }; return b; }));
   const all = news.items.map(x => ({ ...x, date: news.date })), big = Math.min(news.big || 4, all.length), home = tab === '빅뉴스';
   const list = home ? all.slice(0, more ? all.length : big) : all.filter(x => x.cat === tab); // 앞에서부터 중요한 순서
-  const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home && !i, home ? all.slice(list.length) : []));
+  const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home ? all.slice(list.length) : []));
   if (home && list.length < all.length) { const m = el('button', 'more', `다른 뉴스 ${all.length - list.length}개 더 보기`); m.onclick = () => { more = true; drawList(); }; out.push(m); }
   if (tab === '일정') out.push(plan());
   $('list').replaceChildren(...out);
@@ -118,8 +118,8 @@ function plan() {
   }
   return box;
 }
-function card(x, list, i, lead, rest) {
-  const c = el('div', 'card' + (lead ? ' lead' : '') + (seen.has(keyOf(x)) ? ' read' : '')), b = el('button');
+function card(x, list, i, rest) {
+  const c = el('div', 'card' + (seen.has(keyOf(x)) ? ' read' : '')), b = el('button');
   b.append(el('span', 'cat c' + x.cat, x.cat), el('h3', '', neat(x.title)), el('p', '', tail(x.short || x.why)));
   b.onclick = () => openRead(list, i, rest);
   c.append(b);
