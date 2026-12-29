@@ -56,10 +56,12 @@ def check(day):
         for s in x.get('sources', []):
             text(s.get('name'), f'{t} 출처 이름', 30)
             need(re.match(r'https?://[^\s]+\.[^\s]+', s.get('url', '')), f'{t}: 기사 주소가 없음')
+    need(isinstance(n.get('schedule'), list) and len(n['schedule']) <= 5, 'schedule은 0~5개 (없으면 빈 목록)')
     for x in n.get('schedule', []):
         need(len(x) == 2, 'schedule은 [언제, 무엇]')
-        text(x[0], 'schedule 언제', 14)
-        text(x[1], 'schedule 무엇', 80)
+        need(re.fullmatch(r'\d{1,2}\.\d{1,2}\.( \d\d:\d\d)?', x[0]), f"schedule '{x[0]}': 12.30. 또는 12.30. 08:00 꼴로")
+        text(x[1], 'schedule 무엇', 40)
+        need(not re.search(r'[요다]\.?$', x[1]), f"schedule '{x[1]}': 문장 말고 단어로 끝내기")
     w = n.get('word', {})
     need(set(w) == {'term', 'mean', 'now'}, 'word에는 term, mean, now가 있어야 함')
     for k, most in (('term', 20), ('mean', 110), ('now', 80)):

@@ -67,6 +67,9 @@ function sumPage() { $('sumN').textContent = `${sumAt() + 1}/${$('sum').children
 $('sum').addEventListener('scroll', sumPage, { passive: true });
 $('sumN').onclick = () => $('sum').scrollTo({ left: sumAt() ? 0 : $('sum').clientWidth, behavior: calm.matches ? 'auto' : 'smooth' });
 
+// '29일 마감' → '12.29. Close' (브리핑 날짜보다 큰 날이면 지난달)
+const when = t => t.replace(/^(\d+)일\s*/, (_, d) => { const [, m, n] = news.date.split('-').map(Number); return `${+d > n ? m === 1 ? 12 : m - 1 : m}.${d}. `; }).replace('마감', 'Close').trim();
+
 function draw() {
   $('day').textContent = dayName(news.date);
   const b = news.brief || { line: news.summary.join(' ') }; // 예전 모양으로 저장된 날도 읽을 수 있게
@@ -75,11 +78,11 @@ function draw() {
   // 이름표는 두 장 모두 같은 자리, 내용은 남는 공간의 가운데
   const fill = (page, name, ...body) => { const mid = el('div', 'mid'); mid.append(...body); page.append(el('h3', '', name), mid); };
   fill(one, 'Bottom line', el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), t); return p; }));
-  if (w) { const two = el('div', 'slide'), all = el('button', 'all', '단어장 보기'); all.onclick = openWords; fill(two, 'Word of the day', el('p', 'line', w.term), el('p', '', w.mean), el('p', '', w.now), all); slides.push(two); }
+  if (w) { const two = el('div', 'slide'), all = el('button', 'all', '단어장 보기'); all.onclick = openWords; fill(two, 'Word of the day', el('p', 'line', w.term), el('p', '', w.mean), el('p', '', w.now)); two.append(all); slides.push(two); }
   $('sum').replaceChildren(...slides); $('sum').scrollLeft = 0; $('sumN').hidden = slides.length < 2; sumPage();
   layRail(); rail.x = 0; rail.v = 0; rail.rest = performance.now() + 1800;
-  $('mk').setAttribute('aria-label', '시장 숫자. 눌러서 전체 숫자와 움직인 이유 보기');
-  const grid = el('dl'); grid.append(...news.market.map(m => { const d = el('div'), v = el('dd'); v.append(el('b', '', m.value), el('em', 'p' + m.dir, m.change)); const n = el('dt', '', m.name); n.append(el('small', '', m.at)); d.append(n, v); return d; }));
+  $('mk').setAttribute('aria-label', 'Markets. 눌러서 전체 지수와 움직인 이유 보기');
+  const grid = el('dl'); grid.append(...news.market.map(m => { const d = el('div'), v = el('dd'); v.append(el('b', '', m.value), el('em', 'p' + m.dir, m.change)); const n = el('dt', '', m.name); n.append(el('small', '', when(m.at))); d.append(n, v); return d; }));
   $('mv').replaceChildren(grid, el('h3', '', '왜 움직였나요?'), ...news.moves.map(([w, t]) => { const p = el('p'); p.append(el('b', '', w), t); return p; }));
   const stale = !DEMO && news.date !== korea() && news.date === days[0];
   $('late').hidden = !stale;
@@ -88,14 +91,14 @@ function draw() {
   drawList();
 }
 function drawList() {
-  $('tabs').replaceChildren(...['빅뉴스', '경제', '해외', '사회', '일정'].map(t => { const b = el('button', t === tab ? 'on' : '', t); b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; more = false; drawList(); toList(); }; return b; }));
+  $('tabs').replaceChildren(...['빅뉴스', '경제', '해외', '사회', ...(news.schedule.length ? ['일정'] : [])].map(t => { const b = el('button', t === tab ? 'on' : '', t); b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; more = false; drawList(); toList(); }; return b; }));
   const all = news.items.map(x => ({ ...x, date: news.date })), big = Math.min(news.big || 4, all.length), home = tab === '빅뉴스';
   const list = home ? all.slice(0, more ? all.length : big) : all.filter(x => x.cat === tab); // 앞에서부터 중요한 순서
   const left = all.filter(x => !seen.has(keyOf(x))).length;
   $('tabs').append(el('span', '', left ? `안 읽음 ${left}` : '다 읽음'));
   const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home && !i));
   if (home && list.length < all.length) { const m = el('button', 'more', `다른 소식 ${all.length - list.length}개 더 보기`); m.onclick = () => { more = true; drawList(); }; out.push(m); }
-  if (tab === '일정') { const u = el('ul'), box = el('section', 'plan'); u.append(...news.schedule.map(([w, t]) => { const l = el('li'); l.append(el('b', '', w), el('span', '', t)); return l; })); box.append(el('h3', '', '오늘 볼 일정'), u); out.push(box); }
+  if (tab === '일정') { const u = el('ul'), box = el('section', 'plan'); u.append(...news.schedule.map(([w, t]) => { const l = el('li'); l.append(el('b', '', w), el('span', '', t)); return l; })); box.append(el('h3', '', '주요 일정'), u); out.push(box); }
   $('list').replaceChildren(...out);
   $('list').style.minHeight = home ? '' : `calc(100dvh - ${$('tabs').offsetHeight + $('foot').offsetHeight + stuck() + 60}px)`; // 소식이 적은 칸도 위까지 올라오게
 }
