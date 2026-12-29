@@ -84,7 +84,8 @@ function drawList() {
   $('tabs').append(el('span', '', left ? `안 읽음 ${left}` : '다 읽음'));
   const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home && !i));
   if (home && list.length < all.length) { const m = el('button', 'more', `다른 소식 ${all.length - list.length}개 더 보기`); m.onclick = () => { more = true; drawList(); }; out.push(m); }
-  if (home || tab === '일정') { const u = el('ul'), box = el('section', 'plan'); u.append(...news.schedule.map(([w, t]) => { const l = el('li'); l.append(el('b', '', w), el('span', '', t)); return l; })); box.append(el('h3', '', '오늘 볼 일정'), u); out.push(box); }
+  if (home && news.word) { const w = news.word, box = el('section', 'word'); box.append(el('h3', '', '오늘의 경제 단어'), el('h4', '', w.term), el('p', '', w.mean), el('p', 'now', w.now)); out.push(box); }
+  if (tab === '일정') { const u = el('ul'), box = el('section', 'plan'); u.append(...news.schedule.map(([w, t]) => { const l = el('li'); l.append(el('b', '', w), el('span', '', t)); return l; })); box.append(el('h3', '', '오늘 볼 일정'), u); out.push(box); }
   $('list').replaceChildren(...out);
   $('list').style.minHeight = home ? '' : `calc(100dvh - ${$('tabs').offsetHeight + $('foot').offsetHeight + stuck() + 60}px)`; // 소식이 적은 칸도 위까지 올라오게
 }

@@ -23,7 +23,7 @@ def text(v, name, most):
 
 def check(day):
     n = json.loads((DATA / f'{day}.json').read_text('utf-8'))
-    need(set(n) <= {'date', 'made', 'brief', 'market', 'moves', 'big', 'items', 'schedule', 'note'}, '모르는 항목이 있음')
+    need(set(n) <= {'date', 'made', 'brief', 'market', 'moves', 'big', 'items', 'schedule', 'word', 'note'}, '모르는 항목이 있음')
     need(n.get('date') == day, 'date가 파일 이름과 다름')
     need(re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d\+09:00', n.get('made', '')), 'made는 2026-12-30T06:55+09:00 꼴')
     need(set(n.get('brief', {})) == {'line', 'back', 'ahead'}, 'brief에는 line, back, ahead가 있어야 함')
@@ -60,6 +60,12 @@ def check(day):
         need(len(x) == 2, 'schedule은 [언제, 무엇]')
         text(x[0], 'schedule 언제', 14)
         text(x[1], 'schedule 무엇', 80)
+    w = n.get('word', {})
+    need(set(w) == {'term', 'mean', 'now'}, 'word에는 term, mean, now가 있어야 함')
+    for k, most in (('term', 20), ('mean', 110), ('now', 80)):
+        text(w.get(k), f'word {k}', most)
+    old = [json.loads(p.read_text('utf-8')).get('word', {}).get('term') for p in sorted(DATA.glob('????-??-??.json')) if p.stem < day][-60:]
+    need(w.get('term') not in old, f"word: '{w.get('term')}'은 최근에 나온 단어. 다른 단어로")
     if n.get('note'):
         text(n['note'], 'note', 160)
 
