@@ -91,14 +91,10 @@ def check(day):
             hit = press(str(s.get('url')))
             need(re.match(r'https?://', str(s.get('url'))) and hit, f"{t}: '{s.get('name')}'({s.get('url')})는 tools/press.json 목록에 없는 곳. 목록에 있는 언론사 기사를 찾아 읽고 바꾸거나 이 출처를 빼기. 목록에서 하나도 못 찾으면 이 소식을 빼기")
             if hit:
-                s['name'] = hit[0] or s['name']  # 이름을 통일하고, 영문 기사면 한글 요약이 있는지 봄
+                s['name'] = hit[0] or s['name']  # 이름을 통일하고, 영문 기사면 앱에 '영문'이라고 표시
                 s.pop('en', None)
                 if hit[1]:
                     s['en'] = True
-                    ko = s.get('ko')
-                    need(isinstance(ko, str) and 60 <= len(ko) <= 450, f"{t}: 영문 기사 '{s['name']}'에 ko(한글 요약) 넣기. 앱에서 누르면 팝업으로 나옴. 이 기사에서 실제로 읽은 내용만으로 3~5문장, 60~450자, 해요체. 문단은 \\n으로 나눔. 문장을 그대로 번역해 옮기지 말고 내 말로 간추리고, body에 없는 이 기사만의 내용(누가 무엇을 말했는지, 숫자, 국내 기사와 다른 점)을 우선하기")
-                    if isinstance(ko, str):
-                        need(not re.search(r'<[a-zA-Z/]|\*\*|\]\(', ko), f"{t}: ko에 HTML이나 마크다운 기호가 들어 있음")
     for x in items:
         if x.get('cat') == '해외':
             need(any(abroad(str(o.get('url'))) for o in x.get('sources', [])), f"{x.get('title')}: 해외 소식에는 해외 언론사 기사가 하나 이상 있어야 함. 영어로 다시 검색해 읽고 붙이기. 검색어를 바꿔 두 번 찾아도 없으면 외국 기사가 있는 다른 해외 소식으로 바꾸기")

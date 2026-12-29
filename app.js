@@ -127,11 +127,6 @@ function card(x, list, i, rest) {
 }
 
 // ---------- 자세히 보기: 옆으로 밀면 다음 소식 ----------
-function openKo(o, u, link) {
-  const go = link(u, `${o.name} 원문 보기`); go.className = 'koGo';
-  sheet(`${o.name} 한글 요약`, ...o.ko.split('\n').filter(Boolean).map(t => el('p', 'ko', tail(t))), go);
-  $('sheet').firstElementChild.scrollTop = 0;
-}
 function pageOf(x) {
   const p = el('article', 'page'), d = el('div'), part = (h, t) => t && d.append(el('h3', '', h), el('p', '', tail(t)));
   d.append(el('span', 'cat c' + x.cat, x.cat), el('h2', '', neat(x.title)));
@@ -143,7 +138,7 @@ function pageOf(x) {
     const u = safeUrl(o.url), box = el('span', 'src1');
     if (!u) { box.textContent = o.name; return box; }
     box.append(link(u, o.name));
-if (o.ko) { const b = el('button', '', '한글 요약'); b.onclick = () => openKo(o, u, link); box.append(b); } // 영문 기사는 앱 안에서 바로 한글 요약을 보여줌
+    if (o.en) box.firstChild.append(el('small', '', '영문'));
     return box;
   }));
   if (s.children.length) d.append(el('h3', 'srcT', '기사 원문'), s);
