@@ -312,11 +312,14 @@ function nearest(lat, lon) {
   return far(best) < 130 ? best[0] : '';
 }
 const locate = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(ok, no, { timeout: 10000, maximumAge: 6e5 }) : no({}))
-  .then(r => { const n = nearest(r.coords.latitude, r.coords.longitude); if (!n) throw { far: true }; mem.set('place', n); mem.set('here', true); });
-// 앱을 열 때: 폰이 이미 허락한 상태면 조용히 새 위치로, 허락을 다시 물어야 하면 마지막 도시 그대로
+  .then(r => { const n = nearest(r.coords.latitude, r.coords.longitude); if (!n) throw { far: true }; mem.set('place', n); mem.set('here', true); mem.set('noHere', ''); });
+// '현재 위치'를 골라 둔 사람은 앱을 열 때마다 새로 확인 (잠깐 나갔다 온 정도면 건너뜀)
+let looked = 0;
 async function follow() {
-  if (!mem.get('here', false)) return;
-  try { if ((await navigator.permissions.query({ name: 'geolocation' })).state !== 'granted') return; const was = place()[0]; await locate(); if (place()[0] !== was) weather(); } catch { /* 마지막 도시 그대로 */ }
+  if (!mem.get('here', false) || mem.get('noHere', '') === korea() || Date.now() - looked < 6e5) return;
+  looked = Date.now();
+  const was = place()[0];
+  try { await locate(); if (place()[0] !== was) weather(); } catch (e) { if (e.code === 1) mem.set('noHere', korea()); } // 허락하지 않으면 그날은 다시 묻지 않음
 }
 function placePick(then = weather) {
   const box = el('div'), s = el('select'), say = el('p', 'from'), here = el('option'); s.id = 'place'; s.setAttribute('aria-label', '날씨 지역');
