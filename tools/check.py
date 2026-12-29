@@ -5,9 +5,24 @@ import json, re, sys
 from datetime import date
 from difflib import SequenceMatcher
 from pathlib import Path
+from urllib.parse import urlparse
 
 DATA = Path(__file__).resolve().parent.parent / 'data'
+PRESS = json.loads(Path(__file__).with_name('press.json').read_text('utf-8'))
 bad = []
+
+
+def press(url):
+    """기사 주소로 언론사를 찾음: (이름, 영문인지). 목록에 없으면 None"""
+    host = (urlparse(url).hostname or '').lower()
+    for group in ('국내', '해외'):
+        for site, name in PRESS[group].items():
+            if host == site or host.endswith('.' + site):
+                return name, (group == '해외' and '/korean' not in url) or host.startswith(('en.', 'english.'))
+    for site in PRESS['공식']:
+        if host == site or host.endswith('.' + site):
+            return None, not site.endswith('.kr')
+    return None
 
 
 def need(ok, msg):
@@ -42,6 +57,7 @@ def check(day):
     need([x[0] for x in n.get('moves', [])] == ['국내', '미국'], 'moves는 국내, 미국 순서로 2개')
     for x in n.get('moves', []):
         text(x[1], f'moves {x[0]}', 130)
+        need('(' not in x[1], f'moves {x[0]}: 괄호 설명 없이, 어려운 말은 쉬운 말로 바꿔 쓰기')
     items = n.get('items', [])
     need(5 <= len(items) <= 14, 'items는 5~14개')
     need(n.get('big') in (3, 4, 5), 'big은 3, 4, 5 중 하나')
@@ -66,7 +82,13 @@ def check(day):
         need(1 <= len(x.get('sources', [])) <= 4, f'{t}: sources는 1~4개')
         for s in x.get('sources', []):
             text(s.get('name'), f'{t} 출처 이름', 30)
-            need(re.match(r'https?://[^\s]+\.[^\s]+', s.get('url', '')), f'{t}: 기사 주소가 없음')
+            hit = press(str(s.get('url')))
+            need(re.match(r'https?://', str(s.get('url'))) and hit, f"{t}: '{s.get('name')}'({s.get('url')})는 tools/press.json 목록에 없는 곳. 목록에 있는 언론사 기사를 찾아 읽고 바꾸거나 이 출처를 빼기. 목록에서 하나도 못 찾으면 이 소식을 빼기")
+            if hit:
+                s['name'] = hit[0] or s['name']  # 이름을 통일하고, 영문 기사면 앱이 번역 버튼도 보여주게 표시
+                s.pop('en', None)
+                if hit[1]:
+                    s['en'] = True
     need(isinstance(n.get('schedule'), list) and len(n['schedule']) <= 5, 'schedule은 0~5개 (없으면 빈 목록)')
     for x in n.get('schedule', []):
         need(len(x) == 2, 'schedule은 [언제, 무엇]')
@@ -81,18 +103,20 @@ def check(day):
     need(w.get('term') not in old, f"word: '{w.get('term')}'은 최근에 나온 단어. 다른 단어로")
     if n.get('note'):
         text(n['note'], 'note', 160)
+    return n
 
 
 if __name__ == '__main__':
     day = sys.argv[1]
     date.fromisoformat(day)
     try:
-        check(day)
+        news = check(day)
     except Exception as e:  # 모양이 크게 어긋나도 무엇이 문제인지 알려줌
         bad.append(f'읽을 수 없음: {type(e).__name__} {e}')
     if bad:
         print('고칠 것:\n- ' + '\n- '.join(bad))
         sys.exit(1)
+    (DATA / f'{day}.json').write_text(json.dumps(news, ensure_ascii=False, indent=1) + '\n', 'utf-8')
     days = sorted((p.stem for p in DATA.glob('????-??-??.json')), reverse=True)
     (DATA / 'index.json').write_text(json.dumps(days) + '\n', 'utf-8')
     words = []  # 단어장: 날짜 파일에 있는 경제 단어를 최근 것부터 모음

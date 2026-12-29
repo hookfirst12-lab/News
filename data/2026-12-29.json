@@ -67,7 +67,7 @@
  "moves": [
   [
    "국내",
-   "전날 2% 넘게 떨어진 뒤 싸진 주식을 사려는 개인의 돈이 들어왔다고 언론이 전했어요. 외국인과 기관은 코스피에서 순매도(산 것보다 판 것이 많음)였어요."
+   "전날 2% 넘게 떨어진 뒤, 싸진 주식을 사려는 개인의 돈이 들어왔다고 언론이 전했어요. 외국인과 기관은 산 것보다 판 게 더 많았어요."
   ],
   [
    "미국",
@@ -87,18 +87,6 @@
     {
      "name": "경향신문",
      "url": "https://www.khan.co.kr/article/202612292030025/"
-    },
-    {
-     "name": "이투데이",
-     "url": "https://www.etoday.co.kr/news/view/2666153"
-    },
-    {
-     "name": "서울파이낸스",
-     "url": "https://www.seoulfn.com/news/articleView.html?idxno=647155"
-    },
-    {
-     "name": "뉴스핌",
-     "url": "https://www.newspim.com/news/view/20261229000017"
     }
    ]
   },
@@ -112,10 +100,6 @@
     {
      "name": "뉴스1",
      "url": "https://www.news1.kr/economy/trend/6401724"
-    },
-    {
-     "name": "미디어펜",
-     "url": "https://www.mediapen.com/news/view/1147730"
     },
     {
      "name": "이데일리",
@@ -137,11 +121,13 @@
     },
     {
      "name": "WOL",
-     "url": "https://www.wol.com/2026/12/29/treasury-yields-rise-as-investors-await-fed-minutes/"
+     "url": "https://www.wol.com/2026/12/29/treasury-yields-rise-as-investors-await-fed-minutes/",
+     "en": true
     },
     {
      "name": "인베즈",
-     "url": "https://invezz.com/news/2026/12/29/dow-futures-plunge-101-points-5-things-to-know-before-wall-street-opens/"
+     "url": "https://invezz.com/news/2026/12/29/dow-futures-plunge-101-points-5-things-to-know-before-wall-street-opens/",
+     "en": true
     }
    ]
   },
@@ -152,10 +138,6 @@
    "body": "29일 국무회의에서 확정됐어요. 가입 기준이 일한 시간(월 60시간)에서 월 보수 80만 원으로 바뀌어요. 여러 일터의 보수를 합쳐 80만 원이 넘으면 본인이 신청해 가입할 수 있어요. 실업급여 보험료율은 1.8%에서 2.0%로 오르고, 회사와 직원이 절반씩 내요.",
    "why": "짧게 일하거나 여러 곳에서 일하는 사람의 보호가 넓어져요. 월급 300만 원이면 본인 보험료는 한 달에 3천 원쯤 늘어요.",
    "sources": [
-    {
-     "name": "이투데이",
-     "url": "https://www.etoday.co.kr/news/view/2666241"
-    },
     {
      "name": "뉴스1",
      "url": "https://www.news1.kr/economy/employment-labor/6401284"
@@ -176,15 +158,18 @@
    "sources": [
     {
      "name": "비즈니스 리코더",
-     "url": "https://www.brecorder.com/news/40455779/oil-prices-steady-though-hormuz-tanker-attacks-revive-some-supply-concerns"
+     "url": "https://www.brecorder.com/news/40455779/oil-prices-steady-though-hormuz-tanker-attacks-revive-some-supply-concerns",
+     "en": true
     },
     {
      "name": "아랍뉴스",
-     "url": "https://www.arabnews.com/business/oil-prices-rise-as-hormuz-tanker-attacks-revive-supply-concern-3018119"
+     "url": "https://www.arabnews.com/business/oil-prices-rise-as-hormuz-tanker-attacks-revive-supply-concern-3018119",
+     "en": true
     },
     {
      "name": "이란 인터내셔널",
-     "url": "https://www.iranintl.com/en/202612299619"
+     "url": "https://www.iranintl.com/en/202612299619",
+     "en": true
     }
    ]
   },
@@ -197,20 +182,8 @@
    "why": "반도체는 한국 수출과 코스피에서 비중이 커요.",
    "sources": [
     {
-     "name": "뉴스핌",
-     "url": "https://www.newspim.com/news/view/20261229000374"
-    },
-    {
-     "name": "천지일보",
-     "url": "https://www.newscj.com/news/articleView.html?idxno=3461312"
-    },
-    {
      "name": "아시아경제",
      "url": "https://view.asiae.co.kr/article/2026122906321497047"
-    },
-    {
-     "name": "데일리안",
-     "url": "https://www.dailian.co.kr/news/view/1732693/%E7%BE%8E-%EB%B0%98%EB%8F%84%EC%B2%B4-%EA%B7%9C%EC%A0%9C-%ED%95%9C%EC%88%A8-%EB%8F%8C%EB%A6%B0-%EC%82%BC%EC%84%B1SK%EC%9D%B4-2026"
     }
    ]
   },
@@ -252,10 +225,6 @@
    "why": "숨진 분은 협력업체 직원이에요. 경찰은 안전수칙을 지켰는지 조사할 방침이에요.",
    "sources": [
     {
-     "name": "충청투데이",
-     "url": "https://www.cctoday.co.kr/news/articleView.html?idxno=2243012"
-    },
-    {
      "name": "서울신문",
      "url": "https://www.seoul.co.kr/news/society/2026/12/29/20261229500074"
     },
@@ -272,14 +241,6 @@
    "body": "30일 아침 최저기온은 서울 -4도, 대전 -5도, 부산 -1도이고, 경기 북부와 강원 내륙은 -10도 아래로 떨어지는 곳이 있어요. 낮에 녹은 눈이 밤새 얼어 빙판길도 조심해야 해요. 31일에는 새벽 전남·광주에서 시작한 눈이나 비가 낮에 수도권과 강원까지 퍼져요. 예상 적설량은 서울·인천·경기 1~5cm, 강원 내륙·산지 2~7cm예요.",
    "why": "연말 이동 때 길이 미끄러울 수 있으니 31일에는 시간을 넉넉히 잡는 게 좋아요.",
    "sources": [
-    {
-     "name": "뉴시안",
-     "url": "https://www.newsian.co.kr/news/articleView.html?idxno=104092"
-    },
-    {
-     "name": "뉴스핌",
-     "url": "https://www.newspim.com/news/view/20261229000630"
-    },
     {
      "name": "뉴스1",
      "url": "https://www.news1.kr/society/weather-disaster/6401162"
@@ -322,10 +283,6 @@
     {
      "name": "파이낸셜뉴스",
      "url": "https://fnnews.com/news/202612291554013880"
-    },
-    {
-     "name": "서플",
-     "url": "https://supple.kr/news/cmy8eoq7z3ne73iuxu2vgupvf"
     }
    ]
   }

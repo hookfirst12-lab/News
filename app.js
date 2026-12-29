@@ -133,7 +133,14 @@ function pageOf(x) {
   part('무슨 일인가요?', x.body); part('시장 영향은요?', x.market);
   const w = el('div', 'why'); w.append(el('h3', '', '왜 중요한가요?'), el('p', '', tail(x.why))); d.append(w);
   const s = el('div', 'src');
-  s.append(...(x.sources || []).map(o => { const u = safeUrl(o.url), a = el(u ? 'a' : 'span', '', o.name); if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; } return a; }));
+  const link = (u, t) => { const a = el('a', '', t); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
+  s.append(...(x.sources || []).map(o => {
+    const u = safeUrl(o.url), box = el('span', 'src1');
+    if (!u) { box.textContent = o.name; return box; }
+    box.append(link(u, o.name));
+    if (o.en) box.append(link('https://translate.google.com/translate?sl=auto&tl=ko&u=' + encodeURIComponent(u), '번역')); // 영문 기사는 원문과 번역을 나란히
+    return box;
+  }));
   if (s.children.length) d.append(el('h3', 'srcT', '기사 원문'), s);
   p.append(d); return p;
 }
