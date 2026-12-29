@@ -321,22 +321,21 @@ async function follow() {
   const was = place()[0];
   try { await locate(); if (place()[0] !== was) weather(); } catch (e) { if (e.code === 1) mem.set('noHere', korea()); } // 허락하지 않으면 그날은 다시 묻지 않음
 }
+// 지역 고르기와 현재 위치 버튼. 버튼이 켜져 있으면 앱을 열 때마다 따라감
 function placePick(then = weather) {
-  const box = el('div'), s = el('select'), say = el('p', 'from'), here = el('option'); s.id = 'place'; s.setAttribute('aria-label', '날씨 지역');
-  here.value = '@'; s.append(here);
+  const box = el('div'), line = el('div', 'spot'), s = el('select'), b = el('button'), say = el('p', 'from'); s.id = 'place'; s.setAttribute('aria-label', '날씨 지역');
   for (const [area, list] of Object.entries(PLACES)) { const g = el('optgroup'); g.label = area; g.append(...list.map(([n]) => el('option', '', n))); s.append(g); }
-  const show = () => { const on = mem.get('here', false); here.textContent = on ? `현재 위치 (${place()[0]})` : '현재 위치'; s.value = on ? '@' : place()[0]; again.hidden = !on; };
-  const find = async () => {
-    s.disabled = again.disabled = true; say.hidden = false; say.textContent = '위치를 찾는 중…';
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 4L4 11l7 2 2 7z"/></svg>현재 위치';
+  const show = () => { s.value = place()[0]; b.setAttribute('aria-pressed', mem.get('here', false)); };
+  b.onclick = async () => {
+    s.disabled = b.disabled = true; say.hidden = false; say.textContent = '위치를 찾는 중…';
     try { await locate(); say.hidden = true; show(); then(); } catch (e) {
-      say.textContent = e.far ? '가까운 지역을 찾지 못했어요. 목록에서 골라주세요.' : e.code === 1 ? '위치 사용이 막혀 있어요. 폰 설정에서 위치를 허용하거나 목록에서 골라주세요.' : '위치를 찾지 못했어요. 잠시 뒤에 다시 해보거나 목록에서 골라주세요.';
-      show();
+      say.textContent = e.far ? '가까운 지역을 찾지 못했어요. 목록에서 골라주세요.' : e.code === 1 ? (/iPhone|iPad/.test(navigator.userAgent) ? '위치 사용이 막혀 있어요. 폰 설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트에서 허용해주세요.' : '위치 사용이 막혀 있어요. 폰 설정에서 이 앱이나 브라우저의 위치를 허용해주세요.') : '위치를 찾지 못했어요. 잠시 뒤에 다시 눌러주세요.';
     }
-    s.disabled = again.disabled = false;
+    s.disabled = b.disabled = false;
   };
-  const again = el('button', 'again', '위치 다시 찾기'); again.onclick = find;
-  s.onchange = () => { if (s.value === '@') return find(); mem.set('here', false); mem.set('place', s.value); say.hidden = true; show(); then(); };
-  say.hidden = true; show(); box.append(s, say, again);
+  s.onchange = () => { mem.set('here', false); mem.set('place', s.value); say.hidden = true; show(); then(); };
+  say.hidden = true; show(); line.append(s, b); box.append(line, say);
   return box;
 }
 // ---------- 아침 알림: 이 폰의 등록 코드를 만들어 보여줌 (보내는 일은 GitHub가 함) ----------
@@ -383,7 +382,7 @@ function openWx() {
   const d = el('dl', 'wd'), w = shown && shown.name === place()[0] ? shown : null;
   if (w) d.append(...[['날씨', sky(w.code)[1]], ['지금', `${deg(w.now)} (체감 ${deg(w.feel)})`], ['최저 / 최고', `${deg(w.low)} / ${deg(w.high)}`], ['비·눈 확률', w.rain == null ? '' : w.rain + '%'], ['미세먼지', w.dust]].filter(x => x[1]).map(([a, b]) => { const r = el('div'); r.append(el('dt', '', a), el('dd', '', b)); return r; }));
   const src = el('p', 'from', '날씨 제공: '), a = el('a', '', 'Open-Meteo'); a.href = 'https://open-meteo.com/'; a.target = '_blank'; a.rel = 'noopener noreferrer'; src.append(a);
-  sheet('오늘 날씨', d, el('h3', '', '지역'), placePick(async () => { await weather(); if (!$('sheet').hidden && $('shT').textContent === '오늘 날씨') openWx(); }), src);
+  sheet('오늘 날씨', placePick(async () => { await weather(); if (!$('sheet').hidden && $('shT').textContent === '오늘 날씨') openWx(); }), d, src);
 }
 $('wx').onclick = openWx;
 
