@@ -22,7 +22,7 @@ function toggleStar(x) { stars = isStar(x) ? stars.filter(s => keyOf(s) !== keyO
 function paintStar(b, x) { b.innerHTML = starSvg; b.classList.toggle('starred', isStar(x)); b.setAttribute('aria-pressed', isStar(x)); }
 
 // 가운뎃점(·)에서 줄이 어색하게 나뉘지 않도록 붙여 둠
-const neat = t => t.replace(/(\S)·(?=\S)/g, '$1\u2060·\u2060');
+const neat = t => t.replace(/(\S)·(?=\S)/g, '$1\u2060·\u2060').replace(/([%°”’)\]])(?=[가-힣])/g, '$1\u2060'); // '5%로'도 나뉘지 않게
 // 마지막 줄에 한 글자만 남지 않도록 마지막 낱말을 붙여 둠
 const tail = t => t.replace(/\S+$/, w => w.length > 12 ? w : [...w].join('\u2060'));
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -120,7 +120,7 @@ function plan() {
 }
 function card(x, list, i, rest) {
   const c = el('div', 'card' + (seen.has(keyOf(x)) ? ' read' : '')), b = el('button');
-  b.append(el('span', 'cat c' + x.cat, x.cat), el('h3', '', neat(x.title)), el('p', '', tail(x.short || x.why)));
+  b.append(el('span', 'cat c' + x.cat, x.cat), el('h3', '', neat(x.title)), el('p', '', neat(x.short || x.why)));
   b.onclick = () => openRead(list, i, rest);
   c.append(b);
   return c;
@@ -180,6 +180,10 @@ $('rest').onclick = () => {
 $('next').onclick = () => go(at + 1);
 $('prev').onclick = () => go(at - 1);
 $('rClose').onclick = closeRead;
+$('rShare').onclick = async () => {
+  const x = queue[at], url = safeUrl((x.sources.find(o => !o.en) || x.sources[0] || {}).url) || '', text = `${x.title}\n${x.short || x.why}`;
+  try { if (navigator.share) await navigator.share(url ? { text, url } : { text }); else { await navigator.clipboard.writeText(`${text}\n${url}`); $('at').textContent = '복사했어요'; } } catch { /* 보내기를 그만둔 경우 */ }
+};
 $('rStar').onclick = () => { toggleStar(queue[at]); paintStar($('rStar'), queue[at]); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (!$('sheet').hidden) $('sheet').hidden = true; else if (!$('read').hidden) closeRead(); }
@@ -191,18 +195,37 @@ addEventListener('keydown', e => {
 // ---------- 아래에서 올라오는 창: 별표, 지난 브리핑, 보기 설정 ----------
 function sheet(title, ...body) { $('shT').textContent = title; $('shB').replaceChildren(...body); $('sheet').hidden = false; $('shX').focus({ preventScroll: true }); }
 $('shX').onclick = () => { $('sheet').hidden = true; };
+// 창을 아래로 밀면 닫힘 (안의 글이 맨 위까지 올라와 있을 때만)
+{
+  const box = $('sheet').firstElementChild; let y0 = null, dy = 0, t0 = 0;
+  const back = () => { box.style.transition = 'transform .2s'; box.style.transform = ''; };
+  box.addEventListener('touchstart', e => { y0 = e.touches.length === 1 && box.scrollTop <= 0 && !/^(TEXTAREA|SELECT)$/.test(e.target.tagName) ? e.touches[0].clientY : null; dy = 0; t0 = e.timeStamp; box.style.transition = ''; }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0 && !box.style.transform) { if (dy < -6) y0 = null; return; }
+    if (e.cancelable) e.preventDefault();
+    box.style.transform = `translateY(${Math.max(0, dy)}px)`;
+  }, { passive: false });
+  box.addEventListener('touchend', e => {
+    if (y0 === null) return;
+    y0 = null;
+    if (dy > 110 || (dy > 40 && dy / (e.timeStamp - t0) > .5)) { $('sheet').hidden = true; box.style.transition = box.style.transform = ''; } else back();
+  });
+  box.addEventListener('touchcancel', () => { y0 = null; back(); });
+}
 $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').hidden = true; };
 const row = (t, s, act) => { const b = el('button', 'ln', t); b.append(el('small', '', s)); b.onclick = () => { $('sheet').hidden = true; act(); }; return b; };
 // 보관함: 별표한 뉴스, 지난 브리핑, 단어장을 한곳에서
 const starList = () => stars.length ? stars.map((x, i) => row(x.title, `${dayName(x.date)} · ${x.cat}`, () => openRead(stars, i))) : [el('p', 'none', '뉴스를 열고 별표를 누르면 여기에 모여요')];
-const dayList = () => days.map(d => row(dayName(d), d === news.date ? '보는 중' : '', async () => { try { news = await load(d); tab = '빅뉴스'; more = false; draw(); scrollTo(0, 0); } catch { sheet('보관함', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } }));
+const dayList = lines => days.map(d => row(`${dayName(d)}${d === news.date ? ' · 보는 중' : ''}`, lines[d] || '', async () => { try { news = await load(d); tab = '빅뉴스'; more = false; draw(); scrollTo(0, 0); } catch { sheet('보관함', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } }));
 async function openBox(now = '지난 브리핑') {
   const body = el('div', 'boxed'), bar = el('div', 'seg'), names = ['지난 브리핑', '별표', '단어장'];
   let turn = 0;
   const pick = async name => {
     const my = ++turn;
     [...bar.children].forEach(b => { const on = b.textContent === name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-    const parts = name === '별표' ? starList() : name === '단어장' ? await wordList() : dayList();
+    const parts = name === '별표' ? starList() : name === '단어장' ? await wordList() : dayList(DEMO ? {} : await load('lines').catch(() => ({}))); // 날짜와 그날의 한 줄 요약
     if (my === turn) body.replaceChildren(...parts);
   };
   bar.append(...names.map(t => { const b = el('button', '', t); b.onclick = () => pick(t); return b; }));

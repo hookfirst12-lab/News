@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""하루치 뉴스 파일이 앱에서 열리는 모양인지 검사하고, 이상이 없으면 날짜 목록(data/index.json)과 단어장(data/words.json)을 새로 만든다.
+"""하루치 뉴스 파일이 앱에서 열리는 모양인지 검사하고, 이상이 없으면 날짜 목록(data/index.json)과 단어장(data/words.json), 한 줄 요약 목록(data/lines.json)을 새로 만든다.
 쓰는 법: python3 tools/check.py 2026-12-29"""
 import json, re, sys
 from datetime import date
@@ -98,7 +98,10 @@ def check(day):
     for x in items:
         if x.get('cat') == '해외':
             need(any(abroad(str(o.get('url'))) for o in x.get('sources', [])), f"{x.get('title')}: 해외 소식에는 해외 언론사 기사가 하나 이상 있어야 함. 영어로 다시 검색해 읽고 붙이기. 검색어를 바꿔 두 번 찾아도 없으면 외국 기사가 있는 다른 해외 소식으로 바꾸기")
-    for x in items[:n.get('big') or 0]:
+    top = items[:n.get('big') or 0]
+    if sum(x.get('cat') == '해외' for x in top) * 2 > len(top):
+        tips.append('빅뉴스에 해외 소식이 절반을 넘음. 경제와 사회에서 더 중요한 소식을 앞으로 옮겨 국내 소식이 절반은 되게 하기. 세계적으로 아주 큰 일이 겹친 날만 그대로 두기')
+    for x in top:
         if len({o.get('name') for o in x.get('sources', [])}) < 2:
             tips.append(f"{x.get('title')}: 빅뉴스인데 언론사가 한 곳뿐. 한 번 더 찾아보고, 없으면 그대로 두기")
     need(isinstance(n.get('schedule'), list) and len(n['schedule']) <= 5, 'schedule은 0~5개 (없으면 빈 목록)')
@@ -136,6 +139,11 @@ if __name__ == '__main__':
         w = json.loads((DATA / f'{d}.json').read_text('utf-8')).get('word')
         if w:
             words.append({'date': d, **w})
+    lines = {}  # 지난 브리핑 목록에 보여줄 그날의 한 줄 요약
+    for d in days:
+        n = json.loads((DATA / f'{d}.json').read_text('utf-8'))
+        lines[d] = n['brief']['line']
+    (DATA / 'lines.json').write_text(json.dumps(lines, ensure_ascii=False, indent=1) + '\n', 'utf-8')
     (DATA / 'words.json').write_text(json.dumps(words, ensure_ascii=False, indent=1) + '\n', 'utf-8')
     if tips:
         print('한 번 더 볼 것:\n- ' + '\n- '.join(tips))

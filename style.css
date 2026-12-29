@@ -50,7 +50,9 @@ input[type=search]{width:100%;height:46px;margin:6px 0 12px;border:0;border-radi
 .from{margin-top:14px;font-size:13px;color:var(--sub)}.from a{color:inherit}
 .boxed{min-height:46vh;margin-top:10px}.boxed>:first-child{border-top:0}.boxed .none{padding:60px 0}
 /* 본문은 네모칸 오른쪽 끝까지 고르게 */
-.page p,.card p,.wi p,#mv p{word-break:normal;line-break:strict}
+.page p,.wi p,#mv p{word-break:normal;line-break:strict}
 .card>button:first-child{padding-right:17px}
 /* 지수 이름은 한글과 영어, 숫자를 모두 같은 글꼴로 (섞이면 굵기가 달라 보임) */
 #mv dt,.lap i{font-family:'Apple SD Gothic Neo','Noto Sans KR','Noto Sans CJK KR',sans-serif;font-style:normal}
+.card p{text-wrap:balance}
+#sheet>div{overscroll-behavior:contain}#sheet>div::before{content:"";display:block;width:36px;height:4px;margin:-8px auto 8px;border-radius:9px;background:var(--line)}
