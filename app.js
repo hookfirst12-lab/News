@@ -73,7 +73,7 @@ function draw() {
   const stale = !DEMO && news.date !== korea() && news.date === days[0];
   $('late').hidden = !stale;
   $('late').textContent = stale ? `오늘 브리핑이 아직 안 왔어요. ${dayName(news.date)} 것을 보여드려요.` : '';
-  $('foot').textContent = 'AI가 여러 기사를 읽고 정리했어요.';
+  $('foot').textContent = 'AI가 여러 기사를 읽고 정리해서 틀릴 수 있어요.';
   drawList();
 }
 function drawList() {
@@ -84,7 +84,7 @@ function drawList() {
   $('tabs').append(el('span', '', left ? `안 읽음 ${left}` : '다 읽음'));
   const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home && !i));
   if (home && list.length < all.length) { const m = el('button', 'more', `다른 소식 ${all.length - list.length}개 더 보기`); m.onclick = () => { more = true; drawList(); }; out.push(m); }
-  if (home && news.word) { const w = news.word, box = el('section', 'word'); box.append(el('h3', '', '오늘의 경제 단어'), el('h4', '', w.term), el('p', '', w.mean), el('p', 'now', w.now)); out.push(box); }
+  if (home && news.word) { const w = news.word, box = el('section', 'word'); const all = el('button', 'all', '단어장'); all.onclick = openWords; box.append(all, el('h3', '', '오늘의 경제 단어'), el('h4', '', w.term), el('p', '', w.mean), el('p', 'now', w.now)); out.push(box); }
   if (tab === '일정') { const u = el('ul'), box = el('section', 'plan'); u.append(...news.schedule.map(([w, t]) => { const l = el('li'); l.append(el('b', '', w), el('span', '', t)); return l; })); box.append(el('h3', '', '오늘 볼 일정'), u); out.push(box); }
   $('list').replaceChildren(...out);
   $('list').style.minHeight = home ? '' : `calc(100dvh - ${$('tabs').offsetHeight + $('foot').offsetHeight + stuck() + 60}px)`; // 소식이 적은 칸도 위까지 올라오게
@@ -151,6 +151,19 @@ $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').hidden = tru
 const row = (t, s, act) => { const b = el('button', 'ln', t); b.append(el('small', '', s)); b.onclick = () => { $('sheet').hidden = true; act(); }; return b; };
 $('bStar').onclick = () => sheet('별표한 소식', ...(stars.length ? stars.map((x, i) => row(x.title, `${dayName(x.date)} · ${x.cat}`, () => openRead(stars, i))) : [el('p', 'none', '나중에 볼 소식의 별을 눌러보세요')]));
 $('bDays').onclick = () => sheet('지난 브리핑', ...days.map(d => row(dayName(d), d === news.date ? '지금 보고 있어요' : '', async () => { try { news = await load(d); tab = '빅뉴스'; more = false; draw(); scrollTo(0, 0); } catch { sheet('지난 브리핑', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } })), el('p', 'foot', '매일 아침 한 줄씩 쌓여요.'));
+// 단어장: 날마다 나온 경제 단어를 모은 파일(data/words.json)을 읽어 옴
+async function openWords() {
+  let words;
+  try { words = DEMO ? [] : await load('words'); } catch { return sheet('단어장', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); }
+  const list = el('div'), find = el('input'); find.type = 'search'; find.placeholder = '단어 찾기'; find.setAttribute('aria-label', '단어 찾기');
+  const fill = () => {
+    const q = find.value.replace(/\s/g, '').toLowerCase(), hit = words.filter(w => !q || (w.term + w.mean).replace(/\s/g, '').toLowerCase().includes(q));
+    list.replaceChildren(...(hit.length ? hit.map(w => { const d = el('div', 'wi'), h = el('h4', '', w.term); h.append(el('small', '', dayName(w.date))); d.append(h, el('p', '', w.mean), el('p', 'now', w.now)); return d; }) : [el('p', 'none', '찾는 단어가 없어요')]));
+  };
+  find.oninput = fill; fill();
+  sheet(`단어장 ${words.length}개`, ...(words.length > 5 ? [find] : []), list);
+}
+$('bWord').onclick = openWords;
 const seg = (k, def, opts, apply) => { const d = el('div', 'seg'); d.append(...opts.map(([v, n]) => { const b = el('button', mem.get(k, def) === v ? 'on' : '', n); b.onclick = () => { mem.set(k, v); look[k] = v; [...d.children].forEach(c => c.classList.toggle('on', c === b)); apply(); }; if (look[k] === v) b.className = 'on'; return b; })); return d; };
 const look = { theme: mem.get('theme', 'light'), size: mem.get('size', 1) }, night = matchMedia('(prefers-color-scheme:dark)');
 const dress = () => { const dark = look.theme === 'dark' || (look.theme === 'auto' && night.matches); document.documentElement.classList.toggle('dark', dark); document.querySelector('meta[name=theme-color]').content = dark ? '#12161d' : '#f3f5f8'; document.documentElement.style.setProperty('--z', look.size); };
@@ -255,18 +268,13 @@ async function pushBox(box, busy) {
   else openCode(old && old !== code ? '등록 코드가 바뀌었어요. 새 코드를 다시 보내주세요.' : '마지막 한 단계예요. 코드를 복사해서 앱을 만든 사람에게 보내주세요.');
 }
 const pushPart = () => { const box = el('div', 'push'); pushBox(box, '확인하는 중…'); pushBox(box).catch(() => pushBox(box, '알림 상태를 확인하지 못했어요. 앱을 닫았다가 다시 열어주세요.')); return box; };
-function about() {
-  const d = el('dl', 'wd'), a = el('a', '', 'Open-Meteo'), row = (t, v) => { const r = el('div'), x = el('dd'); x.append(v); r.append(el('dt', '', t), x); return r; };
-  a.href = 'https://open-meteo.com/'; a.target = '_blank'; a.rel = 'noopener noreferrer';
-  d.append(row('뉴스 정리', 'AI (틀릴 수 있어요)'), row('날씨', a));
-  return d;
-}
-const openSet = () => sheet('설정', pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정에 맞춤']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress), el('h3', '', '출처'), about());
+const openSet = () => sheet('설정', pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정에 맞춤']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress));
 $('bSet').onclick = openSet;
 function openWx() {
   const d = el('dl', 'wd'), w = shown && shown.name === place()[0] ? shown : null;
   if (w) d.append(...[['하늘', sky(w.code)[1]], ['지금', `${deg(w.now)} (체감 ${deg(w.feel)})`], ['최저 / 최고', `${deg(w.low)} / ${deg(w.high)}`], ['비나 눈 올 확률', w.rain == null ? '' : w.rain + '%'], ['미세먼지', w.dust]].filter(x => x[1]).map(([a, b]) => { const r = el('div'); r.append(el('dt', '', a), el('dd', '', b)); return r; }));
-  sheet('오늘 날씨', d, el('h3', '', '지역'), placePick(async () => { await weather(); if (!$('sheet').hidden && $('shT').textContent === '오늘 날씨') openWx(); }));
+  const src = el('p', 'from', '날씨 자료: '), a = el('a', '', 'Open-Meteo'); a.href = 'https://open-meteo.com/'; a.target = '_blank'; a.rel = 'noopener noreferrer'; src.append(a);
+  sheet('오늘 날씨', d, el('h3', '', '지역'), placePick(async () => { await weather(); if (!$('sheet').hidden && $('shT').textContent === '오늘 날씨') openWx(); }), src);
 }
 $('wx').onclick = openWx;
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""하루치 뉴스 파일이 앱에서 열리는 모양인지 검사하고, 이상이 없으면 날짜 목록(data/index.json)을 새로 만든다.
+"""하루치 뉴스 파일이 앱에서 열리는 모양인지 검사하고, 이상이 없으면 날짜 목록(data/index.json)과 단어장(data/words.json)을 새로 만든다.
 쓰는 법: python3 tools/check.py 2026-12-29"""
 import json, re, sys
 from datetime import date
@@ -82,4 +82,10 @@ if __name__ == '__main__':
         sys.exit(1)
     days = sorted((p.stem for p in DATA.glob('????-??-??.json')), reverse=True)
     (DATA / 'index.json').write_text(json.dumps(days) + '\n', 'utf-8')
+    words = []  # 단어장: 날짜 파일에 있는 경제 단어를 최근 것부터 모음
+    for d in days:
+        w = json.loads((DATA / f'{d}.json').read_text('utf-8')).get('word')
+        if w:
+            words.append({'date': d, **w})
+    (DATA / 'words.json').write_text(json.dumps(words, ensure_ascii=False, indent=1) + '\n', 'utf-8')
     print(f'좋아요. 브리핑 {len(days)}일치')
