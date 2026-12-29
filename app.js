@@ -104,8 +104,8 @@ const row = (t, s, act) => { const b = el('button', 'ln', t); b.append(el('small
 $('bStar').onclick = () => sheet('별표한 소식', ...(stars.length ? stars.map((x, i) => row(x.title, `${dayName(x.date)} · ${x.cat}`, () => openRead(stars, i))) : [el('p', 'none', '나중에 볼 소식의 별을 눌러보세요')]));
 $('bDays').onclick = () => sheet('지난 브리핑', ...days.map(d => row(dayName(d), d === news.date ? '지금 보고 있어요' : '', async () => { try { news = await load(d); tab = '전체'; draw(); scrollTo(0, 0); } catch { sheet('지난 브리핑', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } })), el('p', 'foot', '매일 아침 한 줄씩 쌓여요.'));
 const seg = (k, def, opts, apply) => { const d = el('div', 'seg'); d.append(...opts.map(([v, n]) => { const b = el('button', mem.get(k, def) === v ? 'on' : '', n); b.onclick = () => { mem.set(k, v); look[k] = v; [...d.children].forEach(c => c.classList.toggle('on', c === b)); apply(); }; if (look[k] === v) b.className = 'on'; return b; })); return d; };
-const look = { theme: mem.get('theme', 'auto'), size: mem.get('size', 1) }, night = matchMedia('(prefers-color-scheme:dark)');
-const dress = () => { document.documentElement.classList.toggle('dark', look.theme === 'dark' || (look.theme === 'auto' && night.matches)); document.documentElement.style.setProperty('--z', look.size); };
+const look = { theme: mem.get('theme', 'light'), size: mem.get('size', 1) }, night = matchMedia('(prefers-color-scheme:dark)');
+const dress = () => { const dark = look.theme === 'dark' || (look.theme === 'auto' && night.matches); document.documentElement.classList.toggle('dark', dark); document.querySelector('meta[name=theme-color]').content = dark ? '#12161d' : '#f3f5f8'; document.documentElement.style.setProperty('--z', look.size); };
 night.addEventListener('change', dress);
 
 // ---------- 오늘 날씨: 고른 지역의 위치만 보내서 받아 옴 (Open-Meteo, 가입 없이 무료) ----------
@@ -166,7 +166,7 @@ function placePick() {
   s.onchange = () => { mem.set('place', s.value); weather(); };
   return s;
 }
-const openSet = () => sheet('설정', el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면'), seg('theme', 'auto', [['auto', '폰 설정에 맞춤'], ['light', '밝게'], ['dark', '어둡게']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress));
+const openSet = () => sheet('설정', el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정에 맞춤']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress));
 $('bSet').onclick = $('wx').onclick = openSet;
 
 async function start() {
