@@ -54,7 +54,7 @@ def check(day):
         need(1 <= len(x.get('sources', [])) <= 4, f'{t}: sources는 1~4개')
         for s in x.get('sources', []):
             text(s.get('name'), f'{t} 출처 이름', 30)
-            need(re.match(r'https?://[^\s]+\.[^\s]+', s.get('url', '')) or day == '2026-12-29', f'{t}: 기사 주소가 없음')
+            need(re.match(r'https?://[^\s]+\.[^\s]+', s.get('url', '')), f'{t}: 기사 주소가 없음')
     for x in n.get('schedule', []):
         need(len(x) == 2, 'schedule은 [언제, 무엇]')
         text(x[0], 'schedule 언제', 14)
