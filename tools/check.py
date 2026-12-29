@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 DATA = Path(__file__).resolve().parent.parent / 'data'
 PRESS = json.loads(Path(__file__).with_name('press.json').read_text('utf-8'))
 bad = []
+tips = []  # 고치지 않아도 통과하지만 한 번 더 살펴볼 것
 
 
 def press(url):
@@ -18,7 +19,7 @@ def press(url):
     for group in ('국내', '해외'):
         for site, name in PRESS[group].items():
             if host == site or host.endswith('.' + site):
-                return name, (group == '해외' and '/korean' not in url) or host.startswith(('en.', 'english.'))
+                return name, (group == '해외' and '/korean' not in url) or host.startswith(('en.', 'english.')) or '/en/' in url
     for site in PRESS['공식']:
         if host == site or host.endswith('.' + site):
             return None, not site.endswith('.kr')
@@ -28,6 +29,11 @@ def press(url):
 def need(ok, msg):
     if not ok:
         bad.append(msg)
+
+
+def abroad(url):
+    host = (urlparse(url).hostname or '').lower()
+    return any(host == site or host.endswith('.' + site) for site in PRESS['해외'])
 
 
 def text(v, name, most):
@@ -89,6 +95,12 @@ def check(day):
                 s.pop('en', None)
                 if hit[1]:
                     s['en'] = True
+    for x in items:
+        if x.get('cat') == '해외':
+            need(any(abroad(str(o.get('url'))) for o in x.get('sources', [])), f"{x.get('title')}: 해외 소식에는 해외 언론사 기사가 하나 이상 있어야 함. 영어로 다시 검색해 읽고 붙이기. 검색어를 바꿔 두 번 찾아도 없으면 외국 기사가 있는 다른 해외 소식으로 바꾸기")
+    for x in items[:n.get('big') or 0]:
+        if len({o.get('name') for o in x.get('sources', [])}) < 2:
+            tips.append(f"{x.get('title')}: 빅뉴스인데 언론사가 한 곳뿐. 한 번 더 찾아보고, 없으면 그대로 두기")
     need(isinstance(n.get('schedule'), list) and len(n['schedule']) <= 5, 'schedule은 0~5개 (없으면 빈 목록)')
     for x in n.get('schedule', []):
         need(len(x) == 2, 'schedule은 [언제, 무엇]')
@@ -125,4 +137,6 @@ if __name__ == '__main__':
         if w:
             words.append({'date': d, **w})
     (DATA / 'words.json').write_text(json.dumps(words, ensure_ascii=False, indent=1) + '\n', 'utf-8')
+    if tips:
+        print('한 번 더 볼 것:\n- ' + '\n- '.join(tips))
     print(f'좋아요. 브리핑 {len(days)}일치')
