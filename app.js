@@ -305,12 +305,36 @@ async function weather() {
     $('wx').replaceChildren(el('small', '', '날씨를 불러오지 못했어요')); $('wx').hidden = false;
   }
 }
+// 현재 위치: 폰 안에서 가장 가까운 도시만 고르고, 정확한 위치는 저장하거나 보내지 않음
+function nearest(lat, lon) {
+  const far = ([, a, b]) => Math.hypot(a - lat, (b - lon) * Math.cos(lat * Math.PI / 180)) * 111; // km
+  const best = Object.values(PLACES).flat().reduce((x, y) => far(y) < far(x) ? y : x);
+  return far(best) < 130 ? best[0] : '';
+}
+const locate = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(ok, no, { timeout: 10000, maximumAge: 6e5 }) : no({}))
+  .then(r => { const n = nearest(r.coords.latitude, r.coords.longitude); if (!n) throw { far: true }; mem.set('place', n); mem.set('here', true); });
+// 앱을 열 때: 폰이 이미 허락한 상태면 조용히 새 위치로, 허락을 다시 물어야 하면 마지막 도시 그대로
+async function follow() {
+  if (!mem.get('here', false)) return;
+  try { if ((await navigator.permissions.query({ name: 'geolocation' })).state !== 'granted') return; const was = place()[0]; await locate(); if (place()[0] !== was) weather(); } catch { /* 마지막 도시 그대로 */ }
+}
 function placePick(then = weather) {
-  const s = el('select'); s.id = 'place'; s.setAttribute('aria-label', '날씨 지역');
+  const box = el('div'), s = el('select'), say = el('p', 'from'), here = el('option'); s.id = 'place'; s.setAttribute('aria-label', '날씨 지역');
+  here.value = '@'; s.append(here);
   for (const [area, list] of Object.entries(PLACES)) { const g = el('optgroup'); g.label = area; g.append(...list.map(([n]) => el('option', '', n))); s.append(g); }
-  s.value = place()[0];
-  s.onchange = () => { mem.set('place', s.value); then(); };
-  return s;
+  const show = () => { const on = mem.get('here', false); here.textContent = on ? `현재 위치 (${place()[0]})` : '현재 위치'; s.value = on ? '@' : place()[0]; again.hidden = !on; };
+  const find = async () => {
+    s.disabled = again.disabled = true; say.hidden = false; say.textContent = '위치를 찾는 중…';
+    try { await locate(); say.hidden = true; show(); then(); } catch (e) {
+      say.textContent = e.far ? '가까운 지역을 찾지 못했어요. 목록에서 골라주세요.' : e.code === 1 ? '위치 사용이 막혀 있어요. 폰 설정에서 위치를 허용하거나 목록에서 골라주세요.' : '위치를 찾지 못했어요. 잠시 뒤에 다시 해보거나 목록에서 골라주세요.';
+      show();
+    }
+    s.disabled = again.disabled = false;
+  };
+  const again = el('button', 'again', '위치 다시 찾기'); again.onclick = find;
+  s.onchange = () => { if (s.value === '@') return find(); mem.set('here', false); mem.set('place', s.value); say.hidden = true; show(); then(); };
+  say.hidden = true; show(); box.append(s, say, again);
+  return box;
 }
 // ---------- 아침 알림: 이 폰의 등록 코드를 만들어 보여줌 (보내는 일은 GitHub가 함) ----------
 const PUSH_KEY = 'BIzTQDvfNOjGMVxx7quplpcS6iB63e5EjKL9YvLKO6z8hB0Sy3Cua841dxCeMnVeGM87t4bjDnqwQOTUn55YqrU'; // 공개해도 되는 쪽 열쇠
@@ -367,7 +391,8 @@ async function start() {
 dress();
 start();
 weather();
+follow();
 requestAnimationFrame(rollRail);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) weather(); if (!document.hidden && !DEMO && $('read').hidden && news && news.date === days[0] && news.date !== korea()) start(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { weather(); follow(); } if (!document.hidden && !DEMO && $('read').hidden && news && news.date === days[0] && news.date !== korea()) start(); });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

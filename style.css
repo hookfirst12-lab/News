@@ -56,3 +56,4 @@ input[type=search]{width:100%;height:46px;margin:6px 0 12px;border:0;border-radi
 #mv dt,.lap i{font-family:'Apple SD Gothic Neo','Noto Sans KR','Noto Sans CJK KR',sans-serif;font-style:normal}
 .card p{text-wrap:balance}
 #sheet>div{overscroll-behavior:contain}#sheet>div::before{content:"";display:block;width:36px;height:4px;margin:-8px auto 8px;border-radius:9px;background:var(--line)}
+.again{height:44px;padding:0 2px;font-size:14px;font-weight:600;color:var(--sub);text-decoration:underline;text-underline-offset:3px}select:disabled{opacity:.55}
