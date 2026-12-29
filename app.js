@@ -27,7 +27,8 @@ const neat = t => t.replace(/(\S)·(?=\S)/g, '$1\u2060·\u2060').replace(/([%°�
 const tail = t => t.replace(/\S+$/, w => w.length > 12 ? w : [...w].join('\u2060'));
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const stuck = () => parseFloat(getComputedStyle($('tabs')).top) || 0; // 탭이 멈춰 서는 높이
-const toList = () => scrollTo({ top: $('list').offsetTop - $('tabs').offsetHeight - stuck(), behavior: calm.matches ? 'auto' : 'smooth' });
+// 탭을 누르면 화면은 그대로 두고, 이미 아래로 내려와 있을 때만 새 목록의 처음으로
+const toList = () => { const top = $('list').offsetTop - $('tabs').offsetHeight - stuck(); if (scrollY > top) scrollTo(0, top); };
 
 // ---------- 시장 숫자: 한 줄로 천천히 흐르고, 손으로 밀 수도 있음 ----------
 const rail = { x: 0, one: 0, hold: false, rest: 0, v: 0, last: 0 };
