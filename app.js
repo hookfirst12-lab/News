@@ -72,8 +72,10 @@ function draw() {
   const b = news.brief || { line: news.summary.join(' ') }; // 예전 모양으로 저장된 날도 읽을 수 있게
   // 옆으로 밀면 두 번째 장에 오늘의 경제 단어
   const one = el('div', 'slide'), slides = [one], w = news.word;
-  one.append(el('h3', '', 'Bottom line'), el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), t); return p; }));
-  if (w) { const two = el('div', 'slide'), all = el('button', 'all', '단어장 보기'); all.onclick = openWords; two.append(el('h3', '', 'Word of the day'), el('p', 'line', w.term), el('p', '', w.mean), el('p', '', w.now), all); slides.push(two); }
+  // 이름표는 두 장 모두 같은 자리, 내용은 남는 공간의 가운데
+  const fill = (page, name, ...body) => { const mid = el('div', 'mid'); mid.append(...body); page.append(el('h3', '', name), mid); };
+  fill(one, 'Bottom line', el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), t); return p; }));
+  if (w) { const two = el('div', 'slide'), all = el('button', 'all', '단어장 보기'); all.onclick = openWords; fill(two, 'Word of the day', el('p', 'line', w.term), el('p', '', w.mean), el('p', '', w.now), all); slides.push(two); }
   $('sum').replaceChildren(...slides); $('sum').scrollLeft = 0; $('sumN').hidden = slides.length < 2; sumPage();
   layRail(); rail.x = 0; rail.v = 0; rail.rest = performance.now() + 1800;
   $('mk').setAttribute('aria-label', '시장 숫자. 눌러서 전체 숫자와 움직인 이유 보기');
@@ -82,7 +84,7 @@ function draw() {
   const stale = !DEMO && news.date !== korea() && news.date === days[0];
   $('late').hidden = !stale;
   $('late').textContent = stale ? `오늘 브리핑이 아직 안 왔어요. ${dayName(news.date)} 것을 보여드려요.` : '';
-  $('foot').textContent = 'AI가 여러 기사를 읽고 정리했어요.';
+  $('foot').textContent = 'Summarized by AI from multiple news sources.';
   drawList();
 }
 function drawList() {
@@ -116,8 +118,9 @@ function openRead(list, i) {
     part('무슨 일이에요?', x.body); part('시장은요?', x.market);
     const w = el('div', 'why'); w.append(el('h3', '', '왜 중요해요?'), el('p', '', x.why)); d.append(w);
     const s = el('div', 'src');
-    s.append(...(x.sources || []).map(o => { const u = safeUrl(o.url), a = el(u ? 'a' : 'span', '', o.name + (u ? ' 원문' : '')); if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; } return a; }));
-    d.append(s); p.append(d); return p;
+    s.append(...(x.sources || []).map(o => { const u = safeUrl(o.url), a = el(u ? 'a' : 'span', '', o.name); if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; } return a; }));
+    if (s.children.length) d.append(el('h3', 'srcT', '기사 원문'), s);
+    p.append(d); return p;
   }));
   $('read').hidden = false;
   document.body.style.overflow = 'hidden';
