@@ -3,6 +3,7 @@
 쓰는 법: python3 tools/check.py 2026-12-29"""
 import json, re, sys
 from datetime import date
+from difflib import SequenceMatcher
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / 'data'
@@ -46,8 +47,15 @@ def check(day):
     need(n.get('big') in (3, 4, 5), 'big은 3, 4, 5 중 하나')
     need({'경제', '해외', '사회'} == {x.get('cat') for x in items}, 'cat은 경제, 해외, 사회가 모두 있어야 하고 다른 것은 안 됨')
     need(len({x.get('title') for x in items}) == len(items), '같은 제목이 두 번 있음')
+    # 지난 브리핑의 글을 새 뉴스처럼 다시 싣지 않도록 최근 7일치와 견줌
+    past = [(p.stem, y) for p in sorted(DATA.glob('????-??-??.json')) if p.stem < day for y in json.loads(p.read_text('utf-8'))['items']]
+    since = sorted({d for d, _ in past})[-7:]
     for x in items:
         t = x.get('title', '?')
+        for d, y in past:
+            if d in since and (t == y['title'] or SequenceMatcher(None, str(x.get('body')), y['body'], autojunk=False).ratio() > .6):
+                need(False, f"{t}: {d} 브리핑의 '{y['title']}'와 거의 같음. 그 뒤 새로 나온 내용이 없으면 이 소식을 빼고 다른 새 소식을 싣기. 있으면 오늘 기사를 다시 찾아 읽고, 달라진 점을 중심으로 제목부터 새로 쓰기")
+                break
         need(set(x) <= {'cat', 'title', 'short', 'body', 'market', 'why', 'sources'}, f'{t}: 모르는 항목이 있음')
         text(x.get('title'), 'title', 42)
         text(x.get('short'), f'{t} short', 45)
