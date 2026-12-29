@@ -23,6 +23,8 @@ function paintStar(b, x) { b.innerHTML = starSvg; b.classList.toggle('starred', 
 
 // 가운뎃점(·)에서 줄이 어색하게 나뉘지 않도록 붙여 둠
 const neat = t => t.replace(/(\S)·(?=\S)/g, '$1\u2060·\u2060');
+// 마지막 줄에 한 글자만 남지 않도록 마지막 낱말을 붙여 둠
+const tail = t => t.replace(/\S+$/, w => w.length > 12 ? w : [...w].join('\u2060'));
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const stuck = () => parseFloat(getComputedStyle($('tabs')).top) || 0; // 탭이 멈춰 서는 높이
 const toList = () => scrollTo({ top: $('list').offsetTop - $('tabs').offsetHeight - stuck(), behavior: calm.matches ? 'auto' : 'smooth' });
@@ -77,13 +79,13 @@ function draw() {
   const one = el('div', 'slide'), slides = [one], w = news.word;
   // 이름표는 두 장 모두 같은 자리, 내용은 남는 공간의 가운데
   const fill = (page, name, ...body) => { const mid = el('div', 'mid'); mid.append(...body); page.append(el('h3', '', name), mid); };
-  fill(one, 'Bottom line', el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), t); return p; }));
-  if (w) { const two = el('div', 'slide'), all = el('button', 'all', '단어장 보기'); all.onclick = openWords; fill(two, 'Word of the day', el('p', 'line', w.term), el('p', '', w.mean), el('p', '', w.now)); two.append(all); slides.push(two); }
+  fill(one, 'Bottom line', el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), tail(t)); return p; }));
+  if (w) { const two = el('div', 'slide'), all = el('button', 'all', '단어장 보기'); all.onclick = openWords; fill(two, 'Word of the day', el('p', 'line', w.term), el('p', '', tail(w.mean)), el('p', '', tail(w.now))); two.append(all); slides.push(two); }
   $('sum').replaceChildren(...slides); $('sum').scrollLeft = 0; $('sumN').hidden = slides.length < 2; sumPage();
   layRail(); rail.x = 0; rail.v = 0; rail.rest = performance.now() + 1800;
   $('mk').setAttribute('aria-label', 'Markets. 눌러서 전체 지수와 움직인 이유 보기');
   const grid = el('dl'); grid.append(...news.market.map(m => { const d = el('div'), v = el('dd'); v.append(el('b', '', m.value), el('em', 'p' + m.dir, m.change)); const n = el('dt', '', m.name); n.append(el('small', '', when(m.at))); d.append(n, v); return d; }));
-  $('mv').replaceChildren(grid, el('h3', '', '왜 움직였나요?'), ...news.moves.map(([w, t]) => { const p = el('p'); p.append(el('b', '', w), t); return p; }));
+  $('mv').replaceChildren(grid, el('h3', '', '왜 움직였나요?'), ...news.moves.map(([w, t]) => { const p = el('p'); p.append(el('b', '', w), tail(t)); return p; }));
   const stale = !DEMO && news.date !== korea() && news.date === days[0];
   $('late').hidden = !stale;
   $('late').textContent = stale ? `오늘 브리핑이 아직 올라오지 않았어요. ${dayName(news.date)} 브리핑을 보여드릴게요.` : '';
@@ -96,7 +98,7 @@ function drawList() {
   const list = home ? all.slice(0, more ? all.length : big) : all.filter(x => x.cat === tab); // 앞에서부터 중요한 순서
   const left = all.filter(x => !seen.has(keyOf(x))).length;
   $('tabs').append(el('span', '', left ? `${left}개 남음` : '다 읽음'));
-  const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home && !i));
+  const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home && !i, home ? all.slice(list.length) : []));
   if (home && list.length < all.length) { const m = el('button', 'more', `다른 뉴스 ${all.length - list.length}개 더 보기`); m.onclick = () => { more = true; drawList(); }; out.push(m); }
   if (tab === '일정') out.push(plan());
   $('list').replaceChildren(...out);
@@ -118,29 +120,31 @@ function plan() {
   }
   return box;
 }
-function card(x, list, i, lead) {
+function card(x, list, i, lead, rest) {
   const c = el('div', 'card' + (lead ? ' lead' : '') + (seen.has(keyOf(x)) ? ' read' : '')), b = el('button'), s = el('button', 's');
-  b.append(el('span', 'cat c' + x.cat, x.cat), el('h3', '', neat(x.title)), el('p', '', lead ? x.body : x.why));
-  b.onclick = () => openRead(list, i, b);
+  b.append(el('span', 'cat c' + x.cat, x.cat), el('h3', '', neat(x.title)), el('p', '', lead ? x.body : tail(x.why)));
+  b.onclick = () => openRead(list, i, rest);
   s.setAttribute('aria-label', '별표'); paintStar(s, x); s.onclick = () => toggleStar(x);
   c.append(b, s);
   return c;
 }
 
 // ---------- 자세히 보기: 옆으로 밀면 다음 소식 ----------
-function openRead(list, i) {
-  queue = list; at = -1; from = scrollY;
+function pageOf(x) {
+  const p = el('article', 'page'), d = el('div'), part = (h, t) => t && d.append(el('h3', '', h), el('p', '', tail(t)));
+  d.append(el('span', 'cat c' + x.cat, x.cat), el('h2', '', neat(x.title)));
+  part('무슨 일인가요?', x.body); part('시장 영향은요?', x.market);
+  const w = el('div', 'why'); w.append(el('h3', '', '왜 중요한가요?'), el('p', '', tail(x.why))); d.append(w);
+  const s = el('div', 'src');
+  s.append(...(x.sources || []).map(o => { const u = safeUrl(o.url), a = el(u ? 'a' : 'span', '', o.name); if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; } return a; }));
+  if (s.children.length) d.append(el('h3', 'srcT', '기사 원문'), s);
+  p.append(d); return p;
+}
+let later = []; // 빅뉴스를 다 읽은 뒤 이어서 볼 나머지 뉴스
+function openRead(list, i, rest = []) {
+  queue = list; later = rest; at = -1; from = scrollY;
   $('bar').replaceChildren(...list.map(() => el('i')));
-  $('pages').replaceChildren(...list.map(x => {
-    const p = el('article', 'page'), d = el('div'), part = (h, t) => t && d.append(el('h3', '', h), el('p', '', t));
-    d.append(el('span', 'cat c' + x.cat, x.cat), el('h2', '', neat(x.title)));
-    part('무슨 일인가요?', x.body); part('시장 영향은요?', x.market);
-    const w = el('div', 'why'); w.append(el('h3', '', '왜 중요한가요?'), el('p', '', x.why)); d.append(w);
-    const s = el('div', 'src');
-    s.append(...(x.sources || []).map(o => { const u = safeUrl(o.url), a = el(u ? 'a' : 'span', '', o.name); if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; } return a; }));
-    if (s.children.length) d.append(el('h3', 'srcT', '기사 원문'), s);
-    p.append(d); return p;
-  }));
+  $('pages').replaceChildren(...list.map(pageOf));
   $('read').hidden = false;
   document.body.style.overflow = 'hidden';
   $('pages').style.scrollBehavior = 'auto';
@@ -157,12 +161,18 @@ function turned(i) {
   paintStar($('rStar'), x);
   $('prev').style.visibility = i ? '' : 'hidden';
   $('next').textContent = i === queue.length - 1 ? '다 읽었어요' : '다음';
+  $('rest').hidden = !(later.length && i === queue.length - 1); $('next').classList.toggle('soft', !$('rest').hidden);
   seen.add(keyOf(x)); mem.set('seen', [...seen].slice(-600));
 }
 const go = i => { if (i >= queue.length) return closeRead(); if (i < 0) return; $('pages').children[i].scrollTop = 0; $('pages').scrollTo({ left: i * $('pages').clientWidth, behavior: calm.matches ? 'auto' : 'smooth' }); };
 function closeRead() { $('read').hidden = true; document.body.style.overflow = ''; drawList(); scrollTo(0, from); }
 $('pages').addEventListener('scroll', () => { const w = $('pages').clientWidth; if (w && !$('read').hidden) turned(Math.round($('pages').scrollLeft / w)); }, { passive: true });
 addEventListener('resize', () => { if (!$('read').hidden) $('pages').scrollLeft = at * $('pages').clientWidth; });
+$('rest').onclick = () => {
+  const k = at;
+  queue = [...queue, ...later]; $('pages').append(...later.map(pageOf)); $('bar').append(...later.map(() => el('i'))); later = [];
+  at = -1; turned(k); go(k + 1);
+};
 $('next').onclick = () => go(at + 1);
 $('prev').onclick = () => go(at - 1);
 $('rClose').onclick = closeRead;
@@ -188,7 +198,7 @@ async function openWords() {
   const list = el('div'), find = el('input'); find.type = 'search'; find.placeholder = '단어 찾기'; find.setAttribute('aria-label', '단어 찾기');
   const fill = () => {
     const q = find.value.replace(/\s/g, '').toLowerCase(), hit = words.filter(w => !q || (w.term + w.mean).replace(/\s/g, '').toLowerCase().includes(q));
-    list.replaceChildren(...(hit.length ? hit.map(w => { const d = el('div', 'wi'), h = el('h4', '', w.term); h.append(el('small', '', dayName(w.date))); d.append(h, el('p', '', w.mean), el('p', 'now', w.now)); return d; }) : [el('p', 'none', '찾는 단어가 없어요')]));
+    list.replaceChildren(...(hit.length ? hit.map(w => { const d = el('div', 'wi'), h = el('h4', '', w.term); h.append(el('small', '', dayName(w.date))); d.append(h, el('p', '', tail(w.mean)), el('p', 'now', tail(w.now))); return d; }) : [el('p', 'none', '찾는 단어가 없어요')]));
   };
   find.oninput = fill; fill();
   sheet(`단어장 · ${words.length}개`, ...(words.length > 5 ? [find] : []), list);
