@@ -65,7 +65,7 @@ addEventListener('resize', () => { if (news) layRail(); });
 function draw() {
   $('day').textContent = dayName(news.date);
   const b = news.brief || { line: news.summary.join(' ') }; // 예전 모양으로 저장된 날도 읽을 수 있게
-  $('sum').replaceChildren(el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const d = el('div'); d.append(el('h4', '', h), el('p', '', t)); return d; }));
+  $('sum').replaceChildren(el('h3', '', 'Key point'), el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), t); return p; }));
   layRail(); rail.x = 0; rail.v = 0; rail.rest = performance.now() + 1800;
   $('mk').setAttribute('aria-label', '시장 숫자. 눌러서 전체 숫자와 움직인 이유 보기');
   const grid = el('dl'); grid.append(...news.market.map(m => { const d = el('div'), v = el('dd'); v.append(el('b', '', m.value), el('em', 'p' + m.dir, m.change)); const n = el('dt', '', m.name); n.append(el('small', '', m.at)); d.append(n, v); return d; }));
@@ -80,11 +80,11 @@ function drawList() {
   $('tabs').replaceChildren(...['전체', '경제', '해외', '사회', '일정'].map(t => { const b = el('button', t === tab ? 'on' : '', t); b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; drawList(); toList(); }; return b; }));
   const all = news.items.map(x => ({ ...x, date: news.date })), list = all.filter(x => tab === '전체' || x.cat === tab);
   const left = all.filter(x => !seen.has(keyOf(x))).length;
-  $('left').textContent = left ? `안 읽은 소식 ${left}개` : '모두 읽었어요';
+  $('tabs').append(el('span', '', left ? `안 읽음 ${left}` : '다 읽음'));
   const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, tab === '전체' && !i));
   if (tab === '전체' || tab === '일정') { const u = el('ul'), box = el('section', 'plan'); u.append(...news.schedule.map(([w, t]) => { const l = el('li'); l.append(el('b', '', w), el('span', '', t)); return l; })); box.append(el('h3', '', '오늘 볼 일정'), u); out.push(box); }
   $('list').replaceChildren(...out);
-  $('list').style.minHeight = tab === '전체' ? '' : `calc(100dvh - ${$('tabs').offsetHeight + $('foot').offsetHeight + stuck() + 70}px)`; // 소식이 적은 칸도 위까지 올라오게
+  $('list').style.minHeight = tab === '전체' ? '' : `calc(100dvh - ${$('tabs').offsetHeight + $('foot').offsetHeight + stuck() + 60}px)`; // 소식이 적은 칸도 위까지 올라오게
 }
 function card(x, list, i, lead) {
   const c = el('div', 'card' + (lead ? ' lead' : '') + (seen.has(keyOf(x)) ? ' read' : '')), b = el('button'), s = el('button', 's');
@@ -180,9 +180,9 @@ let shown;
 function showWx(w) {
   const [pic, word] = sky(w.code), b = $('wx'), t = el('span');
   const warn = w.rain >= 30 ? `비나 눈 ${w.rain}%` : /나쁨/.test(w.dust) ? `미세먼지 ${w.dust}` : ''; // 챙길 게 있을 때만 앞에 보여줌
-  b.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">${SKY[pic]}</svg>`;
-  t.append(el('b', '', `${w.name} ${deg(w.now)}`), el('small', '', word), warn && el('small', 'warn', warn));
-  b.append(t, el('strong', '', `${deg(w.low)} / ${deg(w.high)}`));
+  b.innerHTML = `<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">${SKY[pic]}</svg>`;
+  t.append(el('b', '', `${w.name} ${deg(w.now)}`), el('small', '', `${deg(w.low)} / ${deg(w.high)}`)); if (warn) t.append(el('small', 'warn', warn));
+  b.append(t);
   b.setAttribute('aria-label', `${w.name} ${word}, 지금 ${deg(w.now)}, 최저 ${deg(w.low)}, 최고 ${deg(w.high)}. ${warn} 눌러서 자세히 보기`);
   shown = w;
   b.hidden = false;
@@ -204,7 +204,7 @@ async function weather() {
     mem.set('wx', w); showWx(w);
   } catch {
     if (fresh) return;
-    $('wx').replaceChildren(el('small', '', `${name} 날씨를 불러오지 못했어요. 인터넷 연결을 확인해주세요.`)); $('wx').hidden = false;
+    $('wx').replaceChildren(el('small', '', '날씨를 못 불러왔어요')); $('wx').hidden = false;
   }
 }
 function placePick(then = weather) {
