@@ -24,17 +24,8 @@ function paintStar(b, x) { b.innerHTML = starSvg; b.classList.toggle('starred', 
 // 가운뎃점(·)에서 줄이 어색하게 나뉘지 않도록 붙여 둠
 const neat = t => t.replace(/(\S)·(?=\S)/g, '$1\u2060·\u2060');
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
-const toList = () => scrollTo({ top: $('list').offsetTop - $('tabs').offsetHeight, behavior: calm.matches ? 'auto' : 'smooth' });
-
-// 요약 한 줄이 어느 소식 이야기인지 찾음. 겹치는 낱말이 뚜렷하지 않으면 연결하지 않음
-const bits = t => new Set((t.match(/[가-힣A-Za-z0-9]+/g) || []).flatMap(w => w.length < 2 ? [] : [...w.slice(1)].map((_, i) => w.slice(i, i + 2))));
-function storyOf(line, items) {
-  const bags = items.map(x => bits(x.title + ' ' + x.body)), score = bags.map(() => 0);
-  let full = 0;
-  for (const b of bits(line)) { const n = bags.filter(g => g.has(b)).length, w = 1 / (n || 1); full += w; bags.forEach((g, i) => { if (g.has(b)) score[i] += w; }); }
-  const best = score.indexOf(Math.max(...score)), next = Math.max(0, ...score.filter((_, i) => i !== best));
-  return score[best] > full * .3 && score[best] > next * 1.6 ? best : -1;
-}
+const stuck = () => parseFloat(getComputedStyle($('tabs')).top) || 0; // 탭이 멈춰 서는 높이
+const toList = () => scrollTo({ top: $('list').offsetTop - $('tabs').offsetHeight - stuck(), behavior: calm.matches ? 'auto' : 'smooth' });
 
 // ---------- 시장 숫자: 한 줄로 천천히 흐르고, 손으로 밀 수도 있음 ----------
 const rail = { x: 0, one: 0, hold: false, rest: 0, v: 0, last: 0 };
@@ -73,12 +64,8 @@ addEventListener('resize', () => { if (news) layRail(); });
 
 function draw() {
   $('day').textContent = dayName(news.date);
-  const items = news.items.map(x => ({ ...x, date: news.date }));
-  $('sum').replaceChildren(...news.summary.map(t => {
-    const l = el('li'), i = storyOf(t, items);
-    if (i < 0) l.textContent = t; else { const b = el('button', '', t); b.onclick = () => openRead(items, i); l.append(b); }
-    return l;
-  }));
+  const b = news.brief || { line: news.summary.join(' ') }; // 예전 모양으로 저장된 날도 읽을 수 있게
+  $('sum').replaceChildren(el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const d = el('div'); d.append(el('h4', '', h), el('p', '', t)); return d; }));
   layRail(); rail.x = 0; rail.v = 0; rail.rest = performance.now() + 1800;
   $('mk').setAttribute('aria-label', '시장 숫자. 눌러서 전체 숫자와 움직인 이유 보기');
   const grid = el('dl'); grid.append(...news.market.map(m => { const d = el('div'), v = el('dd'); v.append(el('b', '', m.value), el('em', 'p' + m.dir, m.change)); const n = el('dt', '', m.name); n.append(el('small', '', m.at)); d.append(n, v); return d; }));
@@ -86,7 +73,7 @@ function draw() {
   const stale = !DEMO && news.date !== korea() && news.date === days[0];
   $('late').hidden = !stale;
   $('late').textContent = stale ? `오늘 브리핑이 아직 안 왔어요. ${dayName(news.date)} 것을 보여드려요.` : '';
-  $('foot').textContent = `${DEMO ? '눌러보는 시험판이라 날씨는 예시이고, 내용은 12월 29일 오후에 정리한 것이에요. ' : ''}AI가 여러 기사를 읽고 정리했어요. 틀릴 수 있으니 중요한 내용은 원문을 확인해주세요.${news.note ? ' ' + news.note : ''} 날씨: Open-Meteo`;
+  $('foot').textContent = 'AI가 여러 기사를 읽고 정리했어요.';
   drawList();
 }
 function drawList() {
@@ -97,7 +84,7 @@ function drawList() {
   const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, tab === '전체' && !i));
   if (tab === '전체' || tab === '일정') { const u = el('ul'), box = el('section', 'plan'); u.append(...news.schedule.map(([w, t]) => { const l = el('li'); l.append(el('b', '', w), el('span', '', t)); return l; })); box.append(el('h3', '', '오늘 볼 일정'), u); out.push(box); }
   $('list').replaceChildren(...out);
-  $('list').style.minHeight = tab === '전체' ? '' : `calc(100dvh - ${$('tabs').offsetHeight + $('foot').offsetHeight + 70}px)`; // 소식이 적은 칸도 위까지 올라오게
+  $('list').style.minHeight = tab === '전체' ? '' : `calc(100dvh - ${$('tabs').offsetHeight + $('foot').offsetHeight + stuck() + 70}px)`; // 소식이 적은 칸도 위까지 올라오게
 }
 function card(x, list, i, lead) {
   const c = el('div', 'card' + (lead ? ' lead' : '') + (seen.has(keyOf(x)) ? ' read' : '')), b = el('button'), s = el('button', 's');
@@ -257,7 +244,15 @@ async function pushBox(box) {
   box.replaceChildren(say(changed ? '등록 코드가 바뀌었어요. 새 코드를 다시 보내주세요.' : '이 폰은 준비됐어요. 아래 코드를 앱을 만든 사람에게 보내면 알림이 시작돼요.'), area, copy, btn('알림 끄기', async () => { try { await had.unsubscribe(); mem.set('push', ''); } catch { /* 그대로 둠 */ } pushBox(box); }, 'off'));
 }
 const pushPart = () => { const box = el('div', 'push'); box.append(el('p', 'hint', '확인하는 중…')); pushBox(box).catch(() => box.replaceChildren(el('p', 'hint', '알림 상태를 확인하지 못했어요. 앱을 닫았다가 다시 열어주세요.'))); return box; };
-const openSet = () => sheet('설정', el('h3', '', '아침 알림'), pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정에 맞춤']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress));
+function about() {
+  const d = el('div', 'about'), w = el('p', '', '날씨 출처: '), a = el('a', '', 'Open-Meteo');
+  a.href = 'https://open-meteo.com/'; a.target = '_blank'; a.rel = 'noopener noreferrer'; w.append(a);
+  d.append(el('p', '', '뉴스는 AI가 정리해서 틀릴 수 있어요. 중요한 내용은 기사 원문을 확인해주세요.'));
+  if (news && news.note) d.append(el('p', '', `${dayName(news.date)} 브리핑 참고: ${news.note}`));
+  d.append(w);
+  return d;
+}
+const openSet = () => sheet('설정', el('h3', '', '아침 알림'), pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정에 맞춤']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress), el('h3', '', '이 앱에 대해'), about());
 $('bSet').onclick = openSet;
 function openWx() {
   const d = el('dl', 'wd'), w = shown && shown.name === place()[0] ? shown : null;

@@ -9,17 +9,16 @@ h1,h2,h3,p,ul{margin:0;padding:0}
 .icons{display:flex;margin-right:-8px}.icons button{width:44px;height:44px;display:grid;place-items:center;color:var(--sub)}svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .when{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 10px}.when h2{font-size:calc(19px*var(--z))}.when span{font-size:13px;color:var(--sub)}
 .late{background:var(--card);border-radius:14px;padding:11px 14px;margin-bottom:10px;font-size:14px;color:var(--sub)}
-.sum{background:var(--navy);color:var(--on);border-radius:22px;padding:18px 18px 20px}.sum h3{font-size:14px;color:var(--gold)}.sum li{list-style:none;padding-top:10px;line-height:1.55}
-.sum li button{display:block;width:100%}.sum li button:active{opacity:.65}
+.sum{background:var(--navy);color:var(--on);border-radius:22px;padding:18px 18px 20px}.sum h3{font-size:14px;color:var(--gold)}.sum .line{font-size:calc(18.5px*var(--z));font-weight:700;line-height:1.45;margin-top:6px;text-wrap:balance}.sum div div{margin-top:13px;padding-top:12px;border-top:1px solid rgba(255,255,255,.17)}.sum h4{margin:0 0 2px;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--gold)}.sum div p:not(.line){font-size:calc(15.5px*var(--z));line-height:1.6}
 .mk{background:var(--card);border-radius:18px;margin-top:10px;overflow:hidden}.mk>button{display:flex;align-items:center;width:100%;height:calc(34px + 12px*var(--z));padding-right:12px;gap:8px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.mk>button>svg{flex:none;color:var(--sub);transition:transform .2s}
 .rail{flex:1;overflow:hidden;white-space:nowrap;-webkit-mask:linear-gradient(90deg,transparent,#000 16px calc(100% - 20px),transparent);mask:linear-gradient(90deg,transparent,#000 16px calc(100% - 20px),transparent)}.rail>b{display:none;padding-left:17px;font-size:calc(15px*var(--z))}#rail{display:flex;width:max-content;padding-left:17px;will-change:transform}.lap{display:flex;flex:none}.lap>span{flex:none;padding-right:26px;font-size:calc(14px*var(--z));color:var(--sub);font-variant-numeric:tabular-nums}.lap b{color:var(--ink);margin:0 6px 0 7px;font-size:calc(15px*var(--z))}.mk em{font-style:normal;font-weight:600}.p1{color:var(--up)}.p-1{color:var(--down)}.p0{color:var(--sub)}
 .mk [aria-expanded=true]>svg{transform:rotate(180deg)}.mk [aria-expanded=true] #rail{display:none}.mk [aria-expanded=true] .rail>b{display:block}
 #mv{padding:0 17px 16px;font-size:calc(14.5px*var(--z));color:var(--sub);line-height:1.55}#mv h3{font-size:14px;color:var(--key);margin:14px 0 4px}#mv p+p{margin-top:5px}#mv p b{color:var(--ink);margin-right:7px}
 dl{margin:0}dd{margin:0}dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 0;border-top:1px solid var(--line)}#mv small{margin-left:7px;font-size:12.5px}#mv dt{color:var(--ink)}#mv dd{text-align:right;font-variant-numeric:tabular-nums}#mv dd b{color:var(--ink);margin-right:8px}.wd{margin-top:8px}.wd dt{color:var(--sub)}.wd dd{font-weight:600}
-.tabs{position:sticky;top:0;z-index:2;display:flex;gap:2px;margin:14px -16px 0;padding:calc(env(safe-area-inset-top)*.6 + 8px) 14px 8px;background:var(--bg);overflow-x:auto;scrollbar-width:none}.tabs button{flex:none;height:44px;padding:0 15px;border-radius:99px;font-size:15px;color:var(--sub)}.tabs .on{background:var(--navy);color:var(--on);font-weight:600}
+.tabs{position:sticky;top:0;z-index:2;display:flex;gap:2px;margin:14px -16px 0;padding:8px 14px;background:var(--bg);overflow-x:auto;scrollbar-width:none}.tabs button{flex:none;height:44px;padding:0 15px;border-radius:99px;font-size:15px;color:var(--sub)}.tabs .on{background:var(--navy);color:var(--on);font-weight:600}
 .card{display:flex;background:var(--card);border-radius:20px;margin-top:9px}.card>button:first-child{flex:1;padding:15px 0 16px 17px}.card .s{width:50px;height:50px;flex:none;display:grid;place-items:center;color:var(--sub)}
 .cat{font-size:13px;font-weight:700}.c경제{color:var(--eco)}.c해외{color:var(--world)}.c사회{color:var(--soc)}.card h3{font-size:calc(17px*var(--z));line-height:1.42;margin:2px 0 4px}.card p{font-size:calc(14.5px*var(--z));line-height:1.5;color:var(--sub)}.card.read h3{color:var(--sub);font-weight:500}.starred svg{fill:var(--key);stroke:var(--key)}
-.card.lead h3{font-size:calc(21px*var(--z));line-height:1.36;margin:4px 0 6px}.card.lead p{font-size:calc(15px*var(--z));line-height:1.6;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.card h3,.page h2{text-wrap:balance}.card p,.sum li,.page p{text-wrap:pretty}
+.card.lead h3{font-size:calc(21px*var(--z));line-height:1.36;margin:4px 0 6px}.card.lead p{font-size:calc(15px*var(--z));line-height:1.6;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.card h3,.page h2{text-wrap:balance}.card p,.sum p,.page p{text-wrap:pretty}
 .plan h3{font-size:14.5px;color:var(--key);padding-top:10px}.plan{background:var(--card);border-radius:20px;padding:6px 17px;margin-top:9px}.plan li{list-style:none;display:flex;gap:14px;padding:12px 0;line-height:1.5}.plan li+li{border-top:1px solid var(--line)}.plan b{flex:none;width:74px;color:var(--key);font-size:14.5px}
 .foot{font-size:13px;color:var(--sub);margin:22px 4px 0;line-height:1.6}.none{text-align:center;color:var(--sub);padding:44px 0}
 #read{position:fixed;inset:0;z-index:10;background:var(--card);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
@@ -37,3 +36,11 @@ select{width:100%;height:48px;border:0;border-radius:14px;background:var(--bg);c
 .push .act{background:var(--navy);color:var(--on);font-weight:600}
 .push .off{color:var(--sub)}
 .push .code{display:block;width:100%;box-sizing:border-box;margin:0 0 10px;padding:12px 14px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);font:13px/1.5 ui-monospace,monospace;word-break:break-all;resize:none}
+.about{font-size:14px;line-height:1.6;color:var(--sub)}.about p+p{margin-top:6px}.about a{color:inherit}
+/* 홈 화면 앱: 아이폰이 맨 위를 흐리게 만드는 구간에 글자가 들어가지 않게 내림 */
+@media (display-mode:standalone){
+  #home{padding-top:calc(env(safe-area-inset-top) + 28px)}
+  body::before{content:'';position:fixed;z-index:2;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 18px);background:var(--bg)}
+  .tabs{top:calc(env(safe-area-inset-top) + 18px)}
+  #read{padding-top:calc(env(safe-area-inset-top) + 18px)}
+}
