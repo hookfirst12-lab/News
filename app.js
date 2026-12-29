@@ -15,7 +15,7 @@ const dayName = d => { const [y, m, n] = d.split('-').map(Number); return `${m}�
 const starSvg = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>';
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
 
-let news, days = [], tab = '전체', stars = mem.get('stars', []), seen = new Set(mem.get('seen', [])), queue = [], at = 0, from = null;
+let news, days = [], tab = '빅뉴스', more = false, stars = mem.get('stars', []), seen = new Set(mem.get('seen', [])), queue = [], at = 0, from = null;
 const keyOf = x => x.date + ' ' + x.title;
 const isStar = x => stars.some(s => keyOf(s) === keyOf(x));
 function toggleStar(x) { stars = isStar(x) ? stars.filter(s => keyOf(s) !== keyOf(x)) : [x, ...stars]; mem.set('stars', stars); drawList(); }
@@ -65,7 +65,7 @@ addEventListener('resize', () => { if (news) layRail(); });
 function draw() {
   $('day').textContent = dayName(news.date);
   const b = news.brief || { line: news.summary.join(' ') }; // 예전 모양으로 저장된 날도 읽을 수 있게
-  $('sum').replaceChildren(el('h3', '', 'Key point'), el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), t); return p; }));
+  $('sum').replaceChildren(el('h3', '', 'Bottom line'), el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), t); return p; }));
   layRail(); rail.x = 0; rail.v = 0; rail.rest = performance.now() + 1800;
   $('mk').setAttribute('aria-label', '시장 숫자. 눌러서 전체 숫자와 움직인 이유 보기');
   const grid = el('dl'); grid.append(...news.market.map(m => { const d = el('div'), v = el('dd'); v.append(el('b', '', m.value), el('em', 'p' + m.dir, m.change)); const n = el('dt', '', m.name); n.append(el('small', '', m.at)); d.append(n, v); return d; }));
@@ -77,14 +77,16 @@ function draw() {
   drawList();
 }
 function drawList() {
-  $('tabs').replaceChildren(...['전체', '경제', '해외', '사회', '일정'].map(t => { const b = el('button', t === tab ? 'on' : '', t); b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; drawList(); toList(); }; return b; }));
-  const all = news.items.map(x => ({ ...x, date: news.date })), list = all.filter(x => tab === '전체' || x.cat === tab);
+  $('tabs').replaceChildren(...['빅뉴스', '경제', '해외', '사회', '일정'].map(t => { const b = el('button', t === tab ? 'on' : '', t); b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; more = false; drawList(); toList(); }; return b; }));
+  const all = news.items.map(x => ({ ...x, date: news.date })), big = Math.min(news.big || 4, all.length), home = tab === '빅뉴스';
+  const list = home ? all.slice(0, more ? all.length : big) : all.filter(x => x.cat === tab); // 앞에서부터 중요한 순서
   const left = all.filter(x => !seen.has(keyOf(x))).length;
   $('tabs').append(el('span', '', left ? `안 읽음 ${left}` : '다 읽음'));
-  const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, tab === '전체' && !i));
-  if (tab === '전체' || tab === '일정') { const u = el('ul'), box = el('section', 'plan'); u.append(...news.schedule.map(([w, t]) => { const l = el('li'); l.append(el('b', '', w), el('span', '', t)); return l; })); box.append(el('h3', '', '오늘 볼 일정'), u); out.push(box); }
+  const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home && !i));
+  if (home && list.length < all.length) { const m = el('button', 'more', `다른 소식 ${all.length - list.length}개 더 보기`); m.onclick = () => { more = true; drawList(); }; out.push(m); }
+  if (home || tab === '일정') { const u = el('ul'), box = el('section', 'plan'); u.append(...news.schedule.map(([w, t]) => { const l = el('li'); l.append(el('b', '', w), el('span', '', t)); return l; })); box.append(el('h3', '', '오늘 볼 일정'), u); out.push(box); }
   $('list').replaceChildren(...out);
-  $('list').style.minHeight = tab === '전체' ? '' : `calc(100dvh - ${$('tabs').offsetHeight + $('foot').offsetHeight + stuck() + 60}px)`; // 소식이 적은 칸도 위까지 올라오게
+  $('list').style.minHeight = home ? '' : `calc(100dvh - ${$('tabs').offsetHeight + $('foot').offsetHeight + stuck() + 60}px)`; // 소식이 적은 칸도 위까지 올라오게
 }
 function card(x, list, i, lead) {
   const c = el('div', 'card' + (lead ? ' lead' : '') + (seen.has(keyOf(x)) ? ' read' : '')), b = el('button'), s = el('button', 's');
@@ -147,7 +149,7 @@ $('shX').onclick = () => { $('sheet').hidden = true; };
 $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').hidden = true; };
 const row = (t, s, act) => { const b = el('button', 'ln', t); b.append(el('small', '', s)); b.onclick = () => { $('sheet').hidden = true; act(); }; return b; };
 $('bStar').onclick = () => sheet('별표한 소식', ...(stars.length ? stars.map((x, i) => row(x.title, `${dayName(x.date)} · ${x.cat}`, () => openRead(stars, i))) : [el('p', 'none', '나중에 볼 소식의 별을 눌러보세요')]));
-$('bDays').onclick = () => sheet('지난 브리핑', ...days.map(d => row(dayName(d), d === news.date ? '지금 보고 있어요' : '', async () => { try { news = await load(d); tab = '전체'; draw(); scrollTo(0, 0); } catch { sheet('지난 브리핑', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } })), el('p', 'foot', '매일 아침 한 줄씩 쌓여요.'));
+$('bDays').onclick = () => sheet('지난 브리핑', ...days.map(d => row(dayName(d), d === news.date ? '지금 보고 있어요' : '', async () => { try { news = await load(d); tab = '빅뉴스'; more = false; draw(); scrollTo(0, 0); } catch { sheet('지난 브리핑', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } })), el('p', 'foot', '매일 아침 한 줄씩 쌓여요.'));
 const seg = (k, def, opts, apply) => { const d = el('div', 'seg'); d.append(...opts.map(([v, n]) => { const b = el('button', mem.get(k, def) === v ? 'on' : '', n); b.onclick = () => { mem.set(k, v); look[k] = v; [...d.children].forEach(c => c.classList.toggle('on', c === b)); apply(); }; if (look[k] === v) b.className = 'on'; return b; })); return d; };
 const look = { theme: mem.get('theme', 'light'), size: mem.get('size', 1) }, night = matchMedia('(prefers-color-scheme:dark)');
 const dress = () => { const dark = look.theme === 'dark' || (look.theme === 'auto' && night.matches); document.documentElement.classList.toggle('dark', dark); document.querySelector('meta[name=theme-color]').content = dark ? '#12161d' : '#f3f5f8'; document.documentElement.style.setProperty('--z', look.size); };
@@ -218,41 +220,47 @@ function placePick(then = weather) {
 const PUSH_KEY = 'BIzTQDvfNOjGMVxx7quplpcS6iB63e5EjKL9YvLKO6z8hB0Sy3Cua841dxCeMnVeGM87t4bjDnqwQOTUn55YqrU'; // 공개해도 되는 쪽 열쇠
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const codeOf = s => 'RE1.' + b64(new TextEncoder().encode(JSON.stringify([s.endpoint, b64(s.getKey('p256dh')), b64(s.getKey('auth'))])));
-async function pushBox(box) {
-  const say = t => el('p', 'hint', t), btn = (t, act, cls) => { const b = el('button', cls || 'act', t); b.onclick = act; return b; };
-  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return box.replaceChildren(say('홈 화면에 추가한 앱으로 열면 켤 수 있어요. 아이폰은 iOS 16.4 이상이어야 해요.'));
-  if (Notification.permission === 'denied') return box.replaceChildren(say('폰 설정에서 이 앱의 알림이 막혀 있어요. 폰의 설정 → 알림에서 RECONOMY를 켜고 다시 열어주세요.'));
+async function pushBox(box, busy) {
+  const say = t => el('p', 'hint', t), btn = (t, act, cls = 'act') => { const b = el('button', cls, t); b.onclick = act; return b; };
+  const sw = el('button', 'sw'); sw.setAttribute('role', 'switch'); sw.append(el('span', '', '아침 알림'), el('i'));
+  const show = (on, ...rest) => { sw.setAttribute('aria-checked', on); sw.disabled = !sw.onclick; box.replaceChildren(sw, ...rest); };
+  if (busy) return show(false, say(busy));
+  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return show(false, say('홈 화면에 추가한 앱에서 켤 수 있어요. 아이폰은 iOS 16.4 이상이어야 해요.'));
+  if (Notification.permission === 'denied') return show(false, say('폰의 설정 → 알림에서 RECONOMY를 켜고 다시 열어주세요.'));
   const reg = await navigator.serviceWorker.getRegistration(), had = reg && await reg.pushManager.getSubscription();
   if (!had) {
-    if (mem.get('push', '')) box.replaceChildren(say('알림 등록이 풀렸어요. 다시 켜고 새 코드를 보내주세요.')); else box.replaceChildren(say('아침 브리핑이 올라오면 알려드려요.'));
-    const on = btn('알림 켜기', async () => {
-      on.disabled = true; on.textContent = '켜는 중…';
+    sw.onclick = async () => {
+      sw.disabled = true; sw.setAttribute('aria-checked', true);
       try {
         if (await Notification.requestPermission() !== 'granted') return pushBox(box);
         const sub = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: PUSH_KEY });
-        mem.set('push', codeOf(sub)); pushBox(box);
-      } catch { on.disabled = false; on.textContent = '알림 켜기'; box.querySelector('.hint').textContent = '알림을 켜지 못했어요. 인터넷 연결을 확인하고 다시 눌러주세요.'; }
-    });
-    return box.append(on);
+        mem.set('pushSent', ''); mem.set('push', codeOf(sub)); pushBox(box);
+      } catch { show(false, say('알림을 켜지 못했어요. 인터넷 연결을 확인하고 다시 눌러주세요.')); }
+    };
+    return show(false, ...(mem.get('push', '') ? [say('알림 등록이 풀렸어요. 다시 켜고 새 코드를 보내주세요.')] : []));
   }
-  const code = codeOf(had), changed = mem.get('push', code) !== code, area = el('textarea', 'code');
-  area.readOnly = true; area.value = code; area.rows = 3; area.setAttribute('aria-label', '등록 코드'); area.onfocus = () => area.select();
-  const copy = btn('코드 복사', async () => {
-    try { await navigator.clipboard.writeText(code); } catch { area.focus(); area.select(); if (!document.execCommand('copy')) { copy.textContent = '코드를 길게 눌러 복사해주세요'; return; } }
-    copy.textContent = '복사했어요'; mem.set('push', code);
-  });
-  box.replaceChildren(say(changed ? '등록 코드가 바뀌었어요. 새 코드를 다시 보내주세요.' : '이 폰은 준비됐어요. 아래 코드를 앱을 만든 사람에게 보내면 알림이 시작돼요.'), area, copy, btn('알림 끄기', async () => { try { await had.unsubscribe(); mem.set('push', ''); } catch { /* 그대로 둠 */ } pushBox(box); }, 'off'));
+  // 코드는 처음 켰을 때와 바뀌었을 때만 크게 보여주고, 한 번 복사하면 접어 둠
+  const code = codeOf(had), old = mem.get('push', ''), sent = mem.get('pushSent', old) === code;
+  const openCode = why => {
+    const area = el('textarea', 'code'); area.readOnly = true; area.value = code; area.rows = 3; area.setAttribute('aria-label', '등록 코드'); area.onfocus = () => area.select();
+    const copy = btn('코드 복사', async () => {
+      try { await navigator.clipboard.writeText(code); } catch { area.focus(); area.select(); if (!document.execCommand('copy')) { copy.textContent = '코드를 길게 눌러 복사해주세요'; return; } }
+      mem.set('push', code); mem.set('pushSent', code); copy.textContent = '복사했어요';
+    });
+    show(true, say(why), area, copy);
+  };
+  sw.onclick = () => show(true, say('끄면 다시 켤 때 새 코드를 보내야 해요. 잠깐만 끄려면 폰 설정에서 꺼주세요.'), btn('알림 끄기', async () => { try { await had.unsubscribe(); mem.set('push', ''); mem.set('pushSent', ''); } catch { /* 그대로 둠 */ } pushBox(box); }), btn('그대로 두기', () => pushBox(box), 'off'));
+  if (sent) show(true, btn('등록 코드 보기', () => openCode('알림이 안 올 때만 이 코드를 다시 보내주세요.'), 'off'));
+  else openCode(old && old !== code ? '등록 코드가 바뀌었어요. 새 코드를 다시 보내주세요.' : '마지막 한 단계예요. 코드를 복사해서 앱을 만든 사람에게 보내주세요.');
 }
-const pushPart = () => { const box = el('div', 'push'); box.append(el('p', 'hint', '확인하는 중…')); pushBox(box).catch(() => box.replaceChildren(el('p', 'hint', '알림 상태를 확인하지 못했어요. 앱을 닫았다가 다시 열어주세요.'))); return box; };
+const pushPart = () => { const box = el('div', 'push'); pushBox(box, '확인하는 중…'); pushBox(box).catch(() => pushBox(box, '알림 상태를 확인하지 못했어요. 앱을 닫았다가 다시 열어주세요.')); return box; };
 function about() {
-  const d = el('div', 'about'), w = el('p', '', '날씨 출처: '), a = el('a', '', 'Open-Meteo');
-  a.href = 'https://open-meteo.com/'; a.target = '_blank'; a.rel = 'noopener noreferrer'; w.append(a);
-  d.append(el('p', '', '뉴스는 AI가 정리해서 틀릴 수 있어요. 중요한 내용은 기사 원문을 확인해주세요.'));
-  if (news && news.note) d.append(el('p', '', `${dayName(news.date)} 브리핑 참고: ${news.note}`));
-  d.append(w);
+  const d = el('dl', 'wd'), a = el('a', '', 'Open-Meteo'), row = (t, v) => { const r = el('div'), x = el('dd'); x.append(v); r.append(el('dt', '', t), x); return r; };
+  a.href = 'https://open-meteo.com/'; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  d.append(row('뉴스 정리', 'AI (틀릴 수 있어요)'), row('날씨', a));
   return d;
 }
-const openSet = () => sheet('설정', el('h3', '', '아침 알림'), pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정에 맞춤']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress), el('h3', '', '이 앱에 대해'), about());
+const openSet = () => sheet('설정', pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정에 맞춤']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress), el('h3', '', '출처'), about());
 $('bSet').onclick = openSet;
 function openWx() {
   const d = el('dl', 'wd'), w = shown && shown.name === place()[0] ? shown : null;

@@ -23,7 +23,7 @@ def text(v, name, most):
 
 def check(day):
     n = json.loads((DATA / f'{day}.json').read_text('utf-8'))
-    need(set(n) <= {'date', 'made', 'brief', 'market', 'moves', 'items', 'schedule', 'note'}, '모르는 항목이 있음')
+    need(set(n) <= {'date', 'made', 'brief', 'market', 'moves', 'big', 'items', 'schedule', 'note'}, '모르는 항목이 있음')
     need(n.get('date') == day, 'date가 파일 이름과 다름')
     need(re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d\+09:00', n.get('made', '')), 'made는 2026-12-30T06:55+09:00 꼴')
     need(set(n.get('brief', {})) == {'line', 'back', 'ahead'}, 'brief에는 line, back, ahead가 있어야 함')
@@ -41,6 +41,7 @@ def check(day):
         text(x[1], f'moves {x[0]}', 130)
     items = n.get('items', [])
     need(5 <= len(items) <= 14, 'items는 5~14개')
+    need(n.get('big') in (3, 4, 5), 'big은 3, 4, 5 중 하나')
     need({'경제', '해외', '사회'} == {x.get('cat') for x in items}, 'cat은 경제, 해외, 사회가 모두 있어야 하고 다른 것은 안 됨')
     need(len({x.get('title') for x in items}) == len(items), '같은 제목이 두 번 있음')
     for x in items:
