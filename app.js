@@ -328,9 +328,9 @@ function placePick(then = weather) {
   b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 4L4 11l7 2 2 7z"/></svg>현재 위치';
   const show = () => { s.value = place()[0]; b.setAttribute('aria-pressed', mem.get('here', false)); };
   b.onclick = async () => {
-    s.disabled = b.disabled = true; say.hidden = false; say.textContent = '가까운 지역을 찾는 중이에요. 위치는 폰 안에서만 쓰고 어디에도 보내지 않아요.';
+    s.disabled = b.disabled = true; say.hidden = true;
     try { await locate(); say.hidden = true; show(); then(); } catch (e) {
-      say.textContent = e.far ? '가까운 지역을 찾지 못했어요. 목록에서 골라주세요.' : e.code === 1 ? (/iPhone|iPad/.test(navigator.userAgent) ? '위치 사용이 막혀 있어요. 폰 설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트에서 허용해주세요.' : '위치 사용이 막혀 있어요. 폰 설정에서 이 앱이나 브라우저의 위치를 허용해주세요.') : '위치를 찾지 못했어요. 잠시 뒤에 다시 눌러주세요.';
+      say.hidden = false; say.textContent = e.far ? '가까운 지역을 찾지 못했어요. 목록에서 골라주세요.' : e.code === 1 ? (/iPhone|iPad/.test(navigator.userAgent) ? '위치 사용이 막혀 있어요. 폰 설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트에서 허용해주세요.' : '위치 사용이 막혀 있어요. 폰 설정에서 이 앱이나 브라우저의 위치를 허용해주세요.') : '위치를 찾지 못했어요. 잠시 뒤에 다시 눌러주세요.';
     }
     s.disabled = b.disabled = false;
   };
