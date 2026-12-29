@@ -86,7 +86,7 @@ function draw() {
   $('mv').replaceChildren(grid, el('h3', '', '왜 움직였나요?'), ...news.moves.map(([w, t]) => { const p = el('p'); p.append(el('b', '', w), t); return p; }));
   const stale = !DEMO && news.date !== korea() && news.date === days[0];
   $('late').hidden = !stale;
-  $('late').textContent = stale ? `오늘 브리핑이 아직 안 왔어요. ${dayName(news.date)} 것을 보여드려요.` : '';
+  $('late').textContent = stale ? `오늘 브리핑이 아직 올라오지 않았어요. ${dayName(news.date)} 브리핑을 보여드릴게요.` : '';
   $('foot').textContent = 'Summarized by AI from multiple news sources.';
   drawList();
 }
@@ -95,9 +95,9 @@ function drawList() {
   const all = news.items.map(x => ({ ...x, date: news.date })), big = Math.min(news.big || 4, all.length), home = tab === '빅뉴스';
   const list = home ? all.slice(0, more ? all.length : big) : all.filter(x => x.cat === tab); // 앞에서부터 중요한 순서
   const left = all.filter(x => !seen.has(keyOf(x))).length;
-  $('tabs').append(el('span', '', left ? `안 읽음 ${left}` : '다 읽음'));
+  $('tabs').append(el('span', '', left ? `${left}개 남음` : '다 읽음'));
   const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home && !i));
-  if (home && list.length < all.length) { const m = el('button', 'more', `다른 소식 ${all.length - list.length}개 더 보기`); m.onclick = () => { more = true; drawList(); }; out.push(m); }
+  if (home && list.length < all.length) { const m = el('button', 'more', `다른 뉴스 ${all.length - list.length}개 더 보기`); m.onclick = () => { more = true; drawList(); }; out.push(m); }
   if (tab === '일정') { const u = el('ul'), box = el('section', 'plan'); u.append(...news.schedule.map(([w, t]) => { const l = el('li'); l.append(el('b', '', w), el('span', '', t)); return l; })); box.append(el('h3', '', '주요 일정'), u); out.push(box); }
   $('list').replaceChildren(...out);
   $('list').style.minHeight = home ? '' : `calc(100dvh - ${$('tabs').offsetHeight + $('foot').offsetHeight + stuck() + 60}px)`; // 소식이 적은 칸도 위까지 올라오게
@@ -118,8 +118,8 @@ function openRead(list, i) {
   $('pages').replaceChildren(...list.map(x => {
     const p = el('article', 'page'), d = el('div'), part = (h, t) => t && d.append(el('h3', '', h), el('p', '', t));
     d.append(el('span', 'cat c' + x.cat, x.cat), el('h2', '', neat(x.title)));
-    part('무슨 일이에요?', x.body); part('시장은요?', x.market);
-    const w = el('div', 'why'); w.append(el('h3', '', '왜 중요해요?'), el('p', '', x.why)); d.append(w);
+    part('무슨 일인가요?', x.body); part('시장 영향은요?', x.market);
+    const w = el('div', 'why'); w.append(el('h3', '', '왜 중요한가요?'), el('p', '', x.why)); d.append(w);
     const s = el('div', 'src');
     s.append(...(x.sources || []).map(o => { const u = safeUrl(o.url), a = el(u ? 'a' : 'span', '', o.name); if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; } return a; }));
     if (s.children.length) d.append(el('h3', 'srcT', '기사 원문'), s);
@@ -163,8 +163,8 @@ function sheet(title, ...body) { $('shT').textContent = title; $('shB').replaceC
 $('shX').onclick = () => { $('sheet').hidden = true; };
 $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').hidden = true; };
 const row = (t, s, act) => { const b = el('button', 'ln', t); b.append(el('small', '', s)); b.onclick = () => { $('sheet').hidden = true; act(); }; return b; };
-$('bStar').onclick = () => sheet('별표한 소식', ...(stars.length ? stars.map((x, i) => row(x.title, `${dayName(x.date)} · ${x.cat}`, () => openRead(stars, i))) : [el('p', 'none', '나중에 볼 소식의 별을 눌러보세요')]));
-$('bDays').onclick = () => sheet('지난 브리핑', ...days.map(d => row(dayName(d), d === news.date ? '지금 보고 있어요' : '', async () => { try { news = await load(d); tab = '빅뉴스'; more = false; draw(); scrollTo(0, 0); } catch { sheet('지난 브리핑', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } })), el('p', 'foot', '매일 아침 한 줄씩 쌓여요.'));
+$('bStar').onclick = () => sheet('별표한 뉴스', ...(stars.length ? stars.map((x, i) => row(x.title, `${dayName(x.date)} · ${x.cat}`, () => openRead(stars, i))) : [el('p', 'none', '다시 보고 싶은 뉴스에 별표를 눌러보세요')]));
+$('bDays').onclick = () => sheet('지난 브리핑', ...days.map(d => row(dayName(d), d === news.date ? '보는 중' : '', async () => { try { news = await load(d); tab = '빅뉴스'; more = false; draw(); scrollTo(0, 0); } catch { sheet('지난 브리핑', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } })), el('p', 'foot', '매일 아침 하나씩 쌓여요.'));
 // 단어장: 날마다 나온 경제 단어를 모은 파일(data/words.json)을 읽어 옴
 async function openWords() {
   let words;
@@ -175,7 +175,7 @@ async function openWords() {
     list.replaceChildren(...(hit.length ? hit.map(w => { const d = el('div', 'wi'), h = el('h4', '', w.term); h.append(el('small', '', dayName(w.date))); d.append(h, el('p', '', w.mean), el('p', 'now', w.now)); return d; }) : [el('p', 'none', '찾는 단어가 없어요')]));
   };
   find.oninput = fill; fill();
-  sheet(`단어장 ${words.length}개`, ...(words.length > 5 ? [find] : []), list);
+  sheet(`단어장 · ${words.length}개`, ...(words.length > 5 ? [find] : []), list);
 }
 $('bWord').onclick = openWords;
 const seg = (k, def, opts, apply) => { const d = el('div', 'seg'); d.append(...opts.map(([v, n]) => { const b = el('button', mem.get(k, def) === v ? 'on' : '', n); b.onclick = () => { mem.set(k, v); look[k] = v; [...d.children].forEach(c => c.classList.toggle('on', c === b)); apply(); }; if (look[k] === v) b.className = 'on'; return b; })); return d; };
@@ -209,7 +209,7 @@ const deg = n => Math.round(n) + '°';
 let shown;
 function showWx(w) {
   const [pic, word] = sky(w.code), b = $('wx'), t = el('span');
-  const warn = w.rain >= 30 ? `비나 눈 ${w.rain}%` : /나쁨/.test(w.dust) ? `미세먼지 ${w.dust}` : ''; // 챙길 게 있을 때만 앞에 보여줌
+  const warn = w.rain >= 30 ? `비·눈 확률 ${w.rain}%` : /나쁨/.test(w.dust) ? `미세먼지 ${w.dust}` : ''; // 챙길 게 있을 때만 앞에 보여줌
   b.innerHTML = `<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">${SKY[pic]}</svg>`;
   t.append(el('b', '', `${w.name} ${deg(w.now)}`), el('small', '', `${deg(w.low)} / ${deg(w.high)}`)); if (warn) t.append(el('small', 'warn', warn));
   b.append(t);
@@ -234,7 +234,7 @@ async function weather() {
     mem.set('wx', w); showWx(w);
   } catch {
     if (fresh) return;
-    $('wx').replaceChildren(el('small', '', '날씨를 못 불러왔어요')); $('wx').hidden = false;
+    $('wx').replaceChildren(el('small', '', '날씨를 불러오지 못했어요')); $('wx').hidden = false;
   }
 }
 function placePick(then = weather) {
@@ -253,8 +253,8 @@ async function pushBox(box, busy) {
   const sw = el('button', 'sw'); sw.setAttribute('role', 'switch'); sw.append(el('span', '', '아침 알림'), el('i'));
   const show = (on, ...rest) => { sw.setAttribute('aria-checked', on); sw.disabled = !sw.onclick; box.replaceChildren(sw, ...rest); };
   if (busy) return show(false, say(busy));
-  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return show(false, say('홈 화면에 추가한 앱에서 켤 수 있어요. 아이폰은 iOS 16.4 이상이어야 해요.'));
-  if (Notification.permission === 'denied') return show(false, say('폰의 설정 → 알림에서 RECONOMY를 켜고 다시 열어주세요.'));
+  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return show(false, say('홈 화면에 추가한 뒤, 그 앱에서 켜주세요. 아이폰은 iOS 16.4 이상이어야 해요.'));
+  if (Notification.permission === 'denied') return show(false, say('알림이 막혀 있어요. 폰 설정 → 알림에서 RECONOMY를 켠 뒤 앱을 다시 열어주세요.'));
   const reg = await navigator.serviceWorker.getRegistration(), had = reg && await reg.pushManager.getSubscription();
   if (!had) {
     sw.onclick = async () => {
@@ -265,7 +265,7 @@ async function pushBox(box, busy) {
         mem.set('pushSent', ''); mem.set('push', codeOf(sub)); pushBox(box);
       } catch { show(false, say('알림을 켜지 못했어요. 인터넷 연결을 확인하고 다시 눌러주세요.')); }
     };
-    return show(false, ...(mem.get('push', '') ? [say('알림 등록이 풀렸어요. 다시 켜고 새 코드를 보내주세요.')] : []));
+    return show(false, ...(mem.get('push', '') ? [say('알림 등록이 해제됐어요. 다시 켜고 새 코드를 보내주세요.')] : []));
   }
   // 코드는 처음 켰을 때와 바뀌었을 때만 크게 보여주고, 한 번 복사하면 접어 둠
   const code = codeOf(had), old = mem.get('push', ''), sent = mem.get('pushSent', old) === code;
@@ -277,17 +277,17 @@ async function pushBox(box, busy) {
     });
     show(true, say(why), area, copy);
   };
-  sw.onclick = () => show(true, say('끄면 다시 켤 때 새 코드를 보내야 해요. 잠깐만 끄려면 폰 설정에서 꺼주세요.'), btn('알림 끄기', async () => { try { await had.unsubscribe(); mem.set('push', ''); mem.set('pushSent', ''); } catch { /* 그대로 둠 */ } pushBox(box); }), btn('그대로 두기', () => pushBox(box), 'off'));
+  sw.onclick = () => show(true, say('끄면 다음에 켤 때 새 코드를 보내야 해요. 잠깐만 끄고 싶다면 폰 설정에서 꺼주세요.'), btn('알림 끄기', async () => { try { await had.unsubscribe(); mem.set('push', ''); mem.set('pushSent', ''); } catch { /* 그대로 둠 */ } pushBox(box); }), btn('그대로 두기', () => pushBox(box), 'off'));
   if (sent) show(true, btn('등록 코드 보기', () => openCode('알림이 안 올 때만 이 코드를 다시 보내주세요.'), 'off'));
   else openCode(old && old !== code ? '등록 코드가 바뀌었어요. 새 코드를 다시 보내주세요.' : '마지막 한 단계예요. 코드를 복사해서 앱을 만든 사람에게 보내주세요.');
 }
 const pushPart = () => { const box = el('div', 'push'); pushBox(box, '확인하는 중…'); pushBox(box).catch(() => pushBox(box, '알림 상태를 확인하지 못했어요. 앱을 닫았다가 다시 열어주세요.')); return box; };
-const openSet = () => sheet('설정', pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정에 맞춤']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress));
+const openSet = () => sheet('설정', pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면 모드'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정대로']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress));
 $('bSet').onclick = openSet;
 function openWx() {
   const d = el('dl', 'wd'), w = shown && shown.name === place()[0] ? shown : null;
-  if (w) d.append(...[['하늘', sky(w.code)[1]], ['지금', `${deg(w.now)} (체감 ${deg(w.feel)})`], ['최저 / 최고', `${deg(w.low)} / ${deg(w.high)}`], ['비나 눈 올 확률', w.rain == null ? '' : w.rain + '%'], ['미세먼지', w.dust]].filter(x => x[1]).map(([a, b]) => { const r = el('div'); r.append(el('dt', '', a), el('dd', '', b)); return r; }));
-  const src = el('p', 'from', '날씨 자료: '), a = el('a', '', 'Open-Meteo'); a.href = 'https://open-meteo.com/'; a.target = '_blank'; a.rel = 'noopener noreferrer'; src.append(a);
+  if (w) d.append(...[['날씨', sky(w.code)[1]], ['지금', `${deg(w.now)} (체감 ${deg(w.feel)})`], ['최저 / 최고', `${deg(w.low)} / ${deg(w.high)}`], ['비·눈 확률', w.rain == null ? '' : w.rain + '%'], ['미세먼지', w.dust]].filter(x => x[1]).map(([a, b]) => { const r = el('div'); r.append(el('dt', '', a), el('dd', '', b)); return r; }));
+  const src = el('p', 'from', '날씨 제공: '), a = el('a', '', 'Open-Meteo'); a.href = 'https://open-meteo.com/'; a.target = '_blank'; a.rel = 'noopener noreferrer'; src.append(a);
   sheet('오늘 날씨', d, el('h3', '', '지역'), placePick(async () => { await weather(); if (!$('sheet').hidden && $('shT').textContent === '오늘 날씨') openWx(); }), src);
 }
 $('wx').onclick = openWx;
