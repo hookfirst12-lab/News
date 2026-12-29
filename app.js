@@ -28,7 +28,7 @@ const tail = t => t.replace(/\S+$/, w => w.length > 12 ? w : [...w].join('\u2060
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const stuck = () => parseFloat(getComputedStyle($('tabs')).top) || 0; // 탭이 멈춰 서는 높이
 // 탭을 누르면 화면은 그대로 두고, 이미 아래로 내려와 있을 때만 새 목록의 처음으로
-const toList = () => { const top = $('list').offsetTop - $('tabs').offsetHeight - stuck(); if (scrollY > top) scrollTo(0, top); };
+const toList = was => scrollTo(0, Math.min(was, $('list').offsetTop - $('tabs').offsetHeight - stuck()));
 
 // ---------- 시장 숫자: 한 줄로 천천히 흐르고, 손으로 밀 수도 있음 ----------
 const rail = { x: 0, one: 0, hold: false, rest: 0, v: 0, last: 0 };
@@ -94,7 +94,7 @@ function draw() {
   drawList();
 }
 function drawList() {
-  $('tabs').replaceChildren(...['빅뉴스', '경제', '해외', '사회', ...(news.schedule.length ? ['일정'] : [])].map(t => { const b = el('button', t === tab ? 'on' : '', t); b.setAttribute('aria-pressed', t === tab); b.onclick = () => { tab = t; more = false; drawList(); toList(); }; return b; }));
+  $('tabs').replaceChildren(...['빅뉴스', '경제', '해외', '사회', ...(news.schedule.length ? ['일정'] : [])].map(t => { const b = el('button', t === tab ? 'on' : '', t); b.setAttribute('aria-pressed', t === tab); b.onclick = () => { const was = scrollY; tab = t; more = false; drawList(); toList(was); }; return b; }));
   const all = news.items.map(x => ({ ...x, date: news.date })), big = Math.min(news.big || 4, all.length), home = tab === '빅뉴스';
   const list = home ? all.slice(0, more ? all.length : big) : all.filter(x => x.cat === tab); // 앞에서부터 중요한 순서
   const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home ? all.slice(list.length) : []));
