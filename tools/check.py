@@ -45,7 +45,7 @@ def text(v, name, most):
 
 def check(day):
     n = json.loads((DATA / f'{day}.json').read_text('utf-8'))
-    need(set(n) <= {'date', 'made', 'brief', 'market', 'moves', 'big', 'items', 'schedule', 'word', 'note'}, '모르는 항목이 있음')
+    need(set(n) <= {'date', 'made', 'brief', 'market', 'moves', 'big', 'week', 'items', 'schedule', 'word', 'note'}, '모르는 항목이 있음')
     need(n.get('date') == day, 'date가 파일 이름과 다름')
     need(re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d\+09:00', n.get('made', '')), 'made는 2026-12-30T06:55+09:00 꼴')
     need(set(n.get('brief', {})) == {'line', 'back', 'ahead'}, 'brief에는 line, back, ahead가 있어야 함')
@@ -65,9 +65,18 @@ def check(day):
         text(x[1], f'moves {x[0]}', 130)
         need('(' not in x[1], f'moves {x[0]}: 괄호 설명 빼기 (순매도, 순매수 같은 시장 용어는 그대로)')
     items = n.get('items', [])
-    need(5 <= len(items) <= 14, 'items는 5~14개')
+    sunday = date.fromisoformat(day).weekday() == 6
+    need((3 if sunday else 5) <= len(items) <= 14, f"items는 {3 if sunday else 5}~14개")
+    need(('week' in n) == sunday, 'week(이번 주 정리)는 일요일에만, 일요일에는 꼭 넣기')
+    if sunday:
+        need(isinstance(n.get('week'), list) and 3 <= len(n['week']) <= 5, 'week는 3~5개')
+        for x in n.get('week') or []:
+            need(set(x) == {'title', 'start', 'now', 'next'}, 'week 항목은 title, start, now, next')
+            for a, most in (('title', 42), ('start', 110), ('now', 110), ('next', 90)):
+                text(x.get(a), f"week {x.get('title')} {a}", most)
     need(n.get('big') in (3, 4, 5), 'big은 3, 4, 5 중 하나')
-    need({'경제', '해외', '사회'} == {x.get('cat') for x in items}, 'cat은 경제, 해외, 사회가 모두 있어야 하고 다른 것은 안 됨')
+    cats = {x.get('cat') for x in items}
+    need(cats <= {'경제', '해외', '사회'} and (sunday or len(cats) == 3), 'cat은 경제, 해외, 사회 중 하나. 일요일이 아니면 셋이 모두 있어야 함')
     need(len({x.get('title') for x in items}) == len(items), '같은 제목이 두 번 있음')
     # 지난 브리핑의 글을 새 뉴스처럼 다시 싣지 않도록 최근 7일치와 견줌
     past = [(p.stem, y) for p in sorted(DATA.glob('????-??-??.json')) if p.stem < day for y in json.loads(p.read_text('utf-8'))['items']]

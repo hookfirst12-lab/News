@@ -80,13 +80,14 @@ function draw() {
   const one = el('div', 'slide'), slides = [one], w = news.word;
   // 이름표는 두 장 모두 같은 자리, 내용은 남는 공간의 가운데
   const fill = (page, name, ...body) => { const mid = el('div', 'mid'); mid.append(...body); page.append(el('h3', '', name), mid); };
-  fill(one, 'Bottom line', el('p', 'line', neat(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), tail(t)); return p; }));
+  fill(one, news.week ? 'This week' : 'Bottom line', el('p', 'line', neat(b.line).replace(/ (\S{1,6})$/, '\u00a0$1')), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), tail(t)); return p; }));
+  if (news.week) { const go = el('button', 'all goWeek', '이번 주 자세히 보기'); go.onclick = openWeek; one.append(go); }
   if (w) { const two = el('div', 'slide'), all = el('button', 'all', '단어장 보기'); all.onclick = () => openBox('단어장'); fill(two, 'Word of the day', el('p', 'line', w.term), el('p', '', tail(w.mean)), el('p', '', tail(w.now))); two.append(all); slides.push(two); }
   $('sum').replaceChildren(...slides); $('sum').scrollLeft = 0; $('sumN').hidden = slides.length < 2; sumPage();
   layRail(); rail.x = 0; rail.v = 0; rail.rest = performance.now() + 1800;
   $('mk').setAttribute('aria-label', 'Markets. 눌러서 전체 지수와 움직인 이유 보기');
   const grid = el('dl'); grid.append(...news.market.map(m => { const d = el('div'), v = el('dd'); v.append(el('b', '', m.value), el('em', 'p' + m.dir, m.change)); const n = el('dt', '', m.name); n.append(el('small', '', when(m.at))); d.append(n, v); return d; }));
-  $('mv').replaceChildren(grid, el('h3', '', '왜 움직였나요?'), ...news.moves.map(([w, t]) => { const p = el('p'); p.append(el('b', '', w), tail(t)); return p; }));
+  $('mv').replaceChildren(...(news.week ? [el('p', '', '지난주 마지막 거래일과 비교한 숫자예요.')] : []), grid, el('h3', '', '왜 움직였나요?'), ...news.moves.map(([w, t]) => { const p = el('p'); p.append(el('b', '', w), tail(t)); return p; }));
   const stale = !DEMO && news.date !== korea() && news.date === days[0];
   $('late').hidden = !stale;
   $('late').textContent = stale ? `오늘 브리핑이 아직 올라오지 않았어요. ${dayName(news.date)} 브리핑을 보여드릴게요.` : '';
@@ -128,6 +129,10 @@ function card(x, list, i, rest) {
 }
 
 // ---------- 자세히 보기: 옆으로 밀면 다음 소식 ----------
+function openWeek() {
+  sheet('이번 주 정리', ...news.week.map(x => { const d = el('section', 'wk'); d.append(el('h3', '', neat(x.title)), ...[['시작', x.start], ['지금', x.now], ['앞으로', x.next]].map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), tail(t)); return p; })); return d; }));
+  $('sheet').firstElementChild.scrollTop = 0;
+}
 function pageOf(x) {
   const p = el('article', 'page'), d = el('div'), part = (h, t) => t && d.append(el('h3', '', h), el('p', '', tail(t)));
   d.append(el('span', 'cat c' + x.cat, x.cat), el('h2', '', neat(x.title)));
@@ -219,7 +224,7 @@ $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').hidden = tru
 const row = (t, s, act) => { const b = el('button', 'ln', t); b.append(el('small', '', s)); b.onclick = () => { $('sheet').hidden = true; act(); }; return b; };
 // 보관함: 별표한 뉴스, 지난 브리핑, 단어장을 한곳에서
 const starList = () => stars.length ? stars.map((x, i) => row(x.title, `${dayName(x.date)} · ${x.cat}`, () => openRead(stars, i))) : [el('p', 'none', '뉴스를 열고 별표를 누르면 여기에 모여요')];
-const dayList = lines => days.map(d => row(`${dayName(d)}${d === news.date ? ' · 보는 중' : ''}`, lines[d] || '', async () => { try { news = await load(d); tab = '빅뉴스'; more = false; draw(); scrollTo(0, 0); } catch { sheet('보관함', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } }));
+const dayList = lines => days.map(d => row(`${dayName(d)}${dayName(d).endsWith('일요일') ? ' · 이번 주 정리' : ''}${d === news.date ? ' · 보는 중' : ''}`, lines[d] || '', async () => { try { news = await load(d); tab = '빅뉴스'; more = false; draw(); scrollTo(0, 0); } catch { sheet('보관함', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } }));
 async function openBox(now = '지난 브리핑') {
   const body = el('div', 'boxed'), bar = el('div', 'seg'), names = ['지난 브리핑', '별표', '단어장'];
   let turn = 0;
@@ -376,7 +381,18 @@ async function pushBox(box, busy) {
   else openCode(old && old !== code ? '등록 코드가 바뀌었어요. 새 코드를 다시 보내주세요.' : '마지막 한 단계예요. 코드를 복사해서 앱을 만든 사람에게 보내주세요.');
 }
 const pushPart = () => { const box = el('div', 'push'); pushBox(box, '확인하는 중…'); pushBox(box).catch(() => pushBox(box, '알림 상태를 확인하지 못했어요. 앱을 닫았다가 다시 열어주세요.')); return box; };
-const openSet = () => sheet('설정', pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면 모드'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정대로']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress));
+const HELP = [
+  ['뉴스', '매일 아침 7시쯤 하루 한 번 바뀌어요. 일요일에는 한 주를 정리해 드려요.'],
+  ['요약', '옆으로 밀면 오늘의 경제 단어가 나와요. 지난 단어는 보관함의 단어장에 있어요.'],
+  ['지수', '누르면 전체 지수와 움직인 이유가 나와요.'],
+  ['기사', '옆으로 밀면 다음 기사로 가요. 위쪽 버튼으로 공유하거나 별표할 수 있어요.'],
+  ['기사 원문', '언론사 이름을 누르면 원문이 열려요. AI가 정리해서 틀릴 수 있으니 중요한 내용은 원문을 확인해주세요.'],
+  ['날씨', '누르면 지역을 바꿀 수 있어요. 현재 위치를 켜면 앱을 열 때마다 따라가요.'],
+  ['아침 알림', '설정에서 켠 뒤 나오는 코드를 앱을 알려준 사람에게 보내면 다음 날부터 와요.'],
+  ['저장', '별표와 설정은 내 폰에만 저장돼요. 앱을 지우면 사라져요.'],
+];
+const openHelp = () => { sheet('사용법', ...HELP.map(([h, t]) => { const d = el('div', 'wi'); d.append(el('h4', '', h), el('p', '', tail(t))); return d; })); $('sheet').firstElementChild.scrollTop = 0; };
+const openSet = () => sheet('설정', pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면 모드'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정대로']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress), row('사용법', '', openHelp));
 $('bSet').onclick = openSet;
 function openWx() {
   const d = el('dl', 'wd'), w = shown && shown.name === place()[0] ? shown : null;
@@ -397,4 +413,20 @@ follow();
 requestAnimationFrame(rollRail);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { weather(); follow(); } if (!document.hidden && !DEMO && $('read').hidden && news && news.date === days[0] && news.date !== korea()) start(); });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// 새 버전이 있으면 알아서 바꿈. 기사나 창을 보는 중이면 닫은 뒤에
+let fresh = false, checked = Date.now();
+function renew() {
+  if (!fresh || !$('read').hidden || !$('sheet').hidden) return;
+  let last = 0; try { last = +sessionStorage.getItem('renew') || 0; sessionStorage.setItem('renew', Date.now()); } catch { return; }
+  if (Date.now() - last > 6e4) location.reload(); // 되풀이해서 새로고침하지 않게 1분에 한 번만
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'new') { fresh = true; renew(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    renew();
+    if (Date.now() - checked > 6e5) { checked = Date.now(); for (const f of ['./', 'app.js', 'style.css']) fetch(f + '?check').catch(() => {}); }
+  });
+  new MutationObserver(renew).observe($('read'), { attributeFilter: ['hidden'] }); new MutationObserver(renew).observe($('sheet'), { attributeFilter: ['hidden'] });
+}
