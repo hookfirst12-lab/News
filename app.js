@@ -28,7 +28,10 @@ const tail = t => t.replace(/\S+$/, w => w.length > 12 ? w : [...w].join('\u2060
 // 줄은 끝까지 채우되, 짧은 마지막 낱말 하나만 다음 줄에 남지 않게 앞 낱말과 붙임
 const pair = t => neat(t).replace(/ (\S{1,6})$/, '\u00a0$1');
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
-const stuck = () => parseFloat(getComputedStyle($('tabs')).top) || 0; // 탭이 멈춰 서는 높이
+const stuck = () => parseFloat(getComputedStyle($('tabs').parentNode).top) || 0; // 탭이 멈춰 서는 높이
+// 탭이 위에 붙었을 때만 그 위쪽(시계 부분까지)을 바탕색으로 덮음
+const cover = () => { const h = $('tabs').parentNode; h.classList.toggle('stuck', scrollY > 0 && h.getBoundingClientRect().top <= stuck() + 1); };
+addEventListener('scroll', cover, { passive: true }); addEventListener('resize', cover);
 // 탭을 누르면 화면은 그대로 두고, 이미 아래로 내려와 있을 때만 새 목록의 처음으로
 const toList = was => scrollTo(0, Math.min(was, $('list').offsetTop - $('tabs').offsetHeight - stuck()));
 
