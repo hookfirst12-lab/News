@@ -391,8 +391,15 @@ const HELP = [
   ['아침 알림', '설정에서 켠 뒤 나오는 코드를 앱을 알려준 사람에게 보내면 다음 날부터 와요.'],
   ['저장', '별표와 설정은 내 폰에만 저장돼요. 앱을 지우면 사라져요.'],
 ];
-const openHelp = () => { sheet('사용법', ...HELP.map(([h, t]) => { const d = el('div', 'wi'); d.append(el('h4', '', h), el('p', '', tail(t))); return d; })); $('sheet').firstElementChild.scrollTop = 0; };
-const openSet = () => sheet('설정', pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면 모드'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정대로']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress), row('사용법', '', openHelp));
+// 사용법은 설정 안에서 펼치고 접기. 펼치면 내용이 보일 만큼만 살짝 내려감
+const helpPart = () => {
+  const d = el('details', 'help'), h = el('summary', '', '사용법'), box = $('sheet').firstElementChild;
+  h.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9.500l6 6 6-6"/></svg>');
+  d.append(h, ...HELP.flatMap(([t, x]) => [el('h4', '', t), el('p', '', tail(x))]));
+  d.ontoggle = () => { if (d.open) box.scrollBy({ top: Math.min(300, h.getBoundingClientRect().top - box.getBoundingClientRect().top), behavior: calm.matches ? 'auto' : 'smooth' }); };
+  return d;
+};
+const openSet = () => sheet('설정', pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면 모드'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정대로']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress), helpPart());
 $('bSet').onclick = openSet;
 function openWx() {
   const d = el('dl', 'wd'), w = shown && shown.name === place()[0] ? shown : null;
