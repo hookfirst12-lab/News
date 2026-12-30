@@ -151,6 +151,11 @@ function trend() {
   const src = el('p', 'refs'); src.append('참고한 기사 ');
   p.sources.forEach((o, i) => { const u = safeUrl(o.url); if (!u) return; const a = el('a', '', o.name); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; src.append(i ? ', ' : '', a, o.en ? ' (영문)' : ''); });
   const tales = (p.stories || []).map(x => { const d = el('section', 'wk'); d.append(el('h4', '', pair(x.title)), ...[['시작', x.start], ['지금', x.now], ['앞으로', x.next]].map(([h, t]) => { const q = el('p'); q.append(el('b', '', h), tail(t)); return q; })); return d; });
+  if (flow.top) {
+    const all = el('section', 'sum whole');
+    all.append(el('h3', '', 'Big picture'), ...[['지금', flow.top.now], ['전망', flow.top.ahead], ['갈림길', flow.top.key]].map(([h, t]) => { const q = el('p'); q.append(el('b', '', h), tail(t)); return q; }));
+    box.append(all);
+  }
   box.append(seg, top, part('방향', ...ways), part('숫자로 보면', nums), ...(tales.length ? [part('이번 주 큰 뉴스', ...tales)] : []), part('앞으로 볼 것', el('p', 'say', tail(p.next))), src);
   return box;
 }

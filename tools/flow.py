@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """'흐름' 탭 파일(data/flow-날짜.json)이 앱에서 열리는 모양인지 검사하고, 이상이 없으면 날짜 목록(data/flows.json)을 새로 만든다.
-쓰는 법: python3 tools/flow.py 2027-01-03"""
+쓰는 법: python3 tools/flow.py 2027-01-03
+
+top(맨 위 종합 카드, 각 100자 이하)은 네 기간을 이어서 본 결론이다. 네 칸의 line을 되풀이하지 않는다.
+- now(지금): 길게 본 방향과 요즘 달라진 점.
+- ahead(전망): 정부, 한국은행, 연준, IMF 같은 기관의 전망. 누가 말했는지 밝히고, 직접 예측하지 않는다.
+- key(갈림길): 방향을 가를 지표나 발표 한두 가지와, 그게 어떻게 되면 어떻게 달라질 수 있는지. 단정하지 않고 '~할 수 있어요'로 쓴다.
+매번 새로 나온 발표에 맞춰 고쳐 쓰고, 여기 쓴 숫자의 근거 기사는 네 칸의 sources 어딘가에 있어야 한다. 주가나 환율이 얼마가 된다고 쓰거나 투자를 권하지 않는다."""
 import json, re, sys
 from datetime import date
 import check as c
@@ -11,7 +17,10 @@ NAMES = ['코스피', '코스닥', 'S&P 500', '나스닥', '원/달러', '브렌
 
 def look(day):
     n = json.loads((c.DATA / f'flow-{day}.json').read_text('utf-8'))
-    c.need(set(n) == {'date', 'made', *SPAN}, 'date, made, week, month, half, year가 있어야 함')
+    c.need(set(n) == {'date', 'made', 'top', *SPAN}, 'date, made, top, week, month, half, year가 있어야 함')
+    c.need(set(n.get('top', {})) == {'now', 'ahead', 'key'}, 'top에는 now, ahead, key가 있어야 함. 쓰는 법은 tools/flow.py 맨 위에 있음')
+    for k in ('now', 'ahead', 'key'):
+        c.text(n.get('top', {}).get(k), f'top {k}', 100)
     c.need(n.get('date') == day, 'date가 파일 이름과 다름')
     for k, (lo, hi) in SPAN.items():
         p = n.get(k, {})
@@ -66,4 +75,5 @@ if __name__ == '__main__':
         print(k, flow[k]['from'], '→', flow[k]['to'], ' / '.join(
             f"{a} {float(re.sub(r'[^0-9.]', '', z)) - float(re.sub(r'[^0-9.]', '', y)):+.2f}{'%p' if '금리' in a else '원'}" if a == '원/달러' or '금리' in a
             else f"{a} {(float(re.sub(r'[^0-9.]', '', z)) / float(re.sub(r'[^0-9.]', '', y)) - 1) * 100:+.1f}%" for a, y, z in flow[k]['nums']))
+    print('한 번 더 볼 것: top은 지난번 글을 그대로 두지 말고 새 발표에 맞게 고쳤는지. 쓰는 법은 tools/flow.py 맨 위에 있음')
     print('좋아요.')
