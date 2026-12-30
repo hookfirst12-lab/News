@@ -87,7 +87,7 @@ function draw() {
   layRail(); rail.x = 0; rail.v = 0; rail.rest = performance.now() + 1800;
   $('mk').setAttribute('aria-label', 'Markets. 눌러서 전체 지수와 움직인 이유 보기');
   const grid = el('dl'); grid.append(...news.market.map(m => { const d = el('div'), v = el('dd'); v.append(el('b', '', m.value), el('em', 'p' + m.dir, m.change)); const n = el('dt', '', m.name); n.append(el('small', '', when(m.at))); d.append(n, v); return d; }));
-  $('mv').replaceChildren(...(news.week ? [el('p', '', '지난주 마지막 거래일과 비교한 숫자예요.')] : []), grid, el('h3', '', '왜 움직였나요?'), ...news.moves.map(([w, t]) => { const p = el('p'); p.append(el('b', '', w), tail(t)); return p; }));
+  $('mv').replaceChildren(...(news.week ? [el('p', '', '한 주 동안 얼마나 변했는지 보여줘요.')] : []), grid, el('h3', '', '왜 움직였나요?'), ...news.moves.map(([w, t]) => { const p = el('p'); p.append(el('b', '', w), tail(t)); return p; }));
   const stale = !DEMO && news.date !== korea() && news.date === days[0];
   $('late').hidden = !stale;
   $('late').textContent = stale ? `오늘 브리핑이 아직 올라오지 않았어요. ${dayName(news.date)} 브리핑을 보여드릴게요.` : '';
