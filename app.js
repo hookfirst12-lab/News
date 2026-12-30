@@ -15,7 +15,7 @@ const dayName = d => { const [y, m, n] = d.split('-').map(Number); return `${m}�
 const starSvg = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>';
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
 
-let news, days = [], tab = '빅뉴스', more = false, stars = mem.get('stars', []), seen = new Set(mem.get('seen', [])), queue = [], at = 0, from = null;
+let news, days = [], tab = mem.get('first', '빅뉴스'), more = false, stars = mem.get('stars', []), seen = new Set(mem.get('seen', [])), queue = [], at = 0, from = null;
 const keyOf = x => x.date + ' ' + x.title;
 const isStar = x => stars.some(s => keyOf(s) === keyOf(x));
 function toggleStar(x) { stars = isStar(x) ? stars.filter(s => keyOf(s) !== keyOf(x)) : [x, ...stars]; mem.set('stars', stars); drawList(); }
@@ -42,7 +42,7 @@ function rollRail(now) {
   const dt = Math.min(now - rail.last, 60) / 1000; rail.last = now;
   if (rail.one && !rail.hold && $('mv').hidden && $('read').hidden) {
     if (Math.abs(rail.v) > 20) { rail.x -= rail.v * dt; rail.v *= Math.exp(-4 * dt); rail.rest = now + 1200; } // 밀었을 때 미끄러지는 느낌
-    else if (now > rail.rest && !calm.matches) rail.x += 30 * dt;
+    else if (now > rail.rest && look.roll && !calm.matches) rail.x += 30 * dt;
   }
   if (rail.one) { rail.x = (rail.x % rail.one + rail.one) % rail.one; $('rail').style.transform = `translate3d(${-rail.x}px,0,0)`; }
   requestAnimationFrame(rollRail);
@@ -199,7 +199,7 @@ addEventListener('keydown', e => {
 });
 
 // ---------- 아래에서 올라오는 창: 별표, 지난 브리핑, 보기 설정 ----------
-function sheet(title, ...body) { $('shT').textContent = title; $('shB').replaceChildren(...body); $('sheet').hidden = false; $('shX').focus({ preventScroll: true }); }
+function sheet(title, ...body) { $('shB').className = ''; $('shT').textContent = title; $('shB').replaceChildren(...body); $('sheet').hidden = false; $('shX').focus({ preventScroll: true }); }
 $('shX').onclick = () => { $('sheet').hidden = true; };
 // 창을 아래로 밀면 닫힘 (안의 글이 맨 위까지 올라와 있을 때만)
 {
@@ -224,7 +224,7 @@ $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').hidden = tru
 const row = (t, s, act) => { const b = el('button', 'ln', t); b.append(el('small', '', s)); b.onclick = () => { $('sheet').hidden = true; act(); }; return b; };
 // 보관함: 별표한 뉴스, 지난 브리핑, 단어장을 한곳에서
 const starList = () => stars.length ? stars.map((x, i) => row(x.title, `${dayName(x.date)} · ${x.cat}`, () => openRead(stars, i))) : [el('p', 'none', '뉴스를 열고 별표를 누르면 여기에 모여요')];
-const dayList = lines => days.map(d => row(`${dayName(d)}${dayName(d).endsWith('일요일') ? ' · 이번 주 정리' : ''}${d === news.date ? ' · 보는 중' : ''}`, lines[d] || '', async () => { try { news = await load(d); tab = '빅뉴스'; more = false; draw(); scrollTo(0, 0); } catch { sheet('보관함', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } }));
+const dayList = lines => days.map(d => row(`${dayName(d)}${dayName(d).endsWith('일요일') ? ' · 이번 주 정리' : ''}${d === news.date ? ' · 보는 중' : ''}`, lines[d] || '', async () => { try { news = await load(d); tab = look.first; more = false; draw(); scrollTo(0, 0); } catch { sheet('보관함', el('p', 'none', '불러오지 못했어요. 인터넷 연결을 확인해주세요.')); } }));
 async function openBox(now = '지난 브리핑') {
   const body = el('div', 'boxed'), bar = el('div', 'seg'), names = ['지난 브리핑', '별표', '단어장'];
   let turn = 0;
@@ -251,9 +251,10 @@ async function wordList() {
   find.oninput = fill; fill();
   return [...(words.length > 5 ? [find] : []), list];
 }
-const seg = (k, def, opts, apply) => { const d = el('div', 'seg'); d.append(...opts.map(([v, n]) => { const b = el('button', mem.get(k, def) === v ? 'on' : '', n); b.onclick = () => { mem.set(k, v); look[k] = v; [...d.children].forEach(c => c.classList.toggle('on', c === b)); apply(); }; if (look[k] === v) b.className = 'on'; return b; })); return d; };
-const look = { theme: mem.get('theme', 'light'), size: mem.get('size', 1) }, night = matchMedia('(prefers-color-scheme:dark)');
-const dress = () => { const dark = look.theme === 'dark' || (look.theme === 'auto' && night.matches); document.documentElement.classList.toggle('dark', dark); document.querySelector('meta[name=theme-color]').content = dark ? '#12161d' : '#f3f5f8'; document.documentElement.style.setProperty('--z', look.size); };
+const look = { theme: 'light', size: 1, first: '빅뉴스', short: true, roll: true, tone: 'kr' }, night = matchMedia('(prefers-color-scheme:dark)');
+for (const k in look) look[k] = mem.get(k, look[k]);
+const keep = (k, v) => { mem.set(k, v); look[k] = v; dress(); };
+const dress = () => { const dark = look.theme === 'dark' || (look.theme === 'auto' && night.matches); const c = document.documentElement.classList; c.toggle('dark', dark); c.toggle('us', look.tone === 'us'); c.toggle('noshort', !look.short); document.querySelector('meta[name=theme-color]').content = dark ? '#12161d' : '#f3f5f8'; document.documentElement.style.setProperty('--z', look.size); };
 night.addEventListener('change', dress);
 
 // ---------- 오늘 날씨: 고른 지역의 위치만 보내서 받아 옴 (Open-Meteo, 가입 없이 무료) ----------
@@ -326,21 +327,30 @@ async function follow() {
   const was = place()[0];
   try { await locate(); if (place()[0] !== was) weather(); } catch (e) { if (e.code === 1) mem.set('noHere', korea()); } // 허락하지 않으면 그날은 다시 묻지 않음
 }
+// 설정 한 줄: 왼쪽에 이름, 오른쪽에 고르기나 스위치
+const line1 = (name, right) => { const r = el('label', 'opt'); r.append(el('span', '', name), right); return r; };
+const swit = name => { const b = el('button', 'sw'); b.setAttribute('role', 'switch'); b.append(el('span', '', name), el('i')); return b; };
+const pick = (name, k, opts, then) => { const s = el('select'); opts.forEach(([v, n], i) => { const o = el('option', '', n); o.value = i; s.append(o); }); s.value = Math.max(0, opts.findIndex(o => o[0] === look[k])); s.onchange = () => { keep(k, opts[s.value][0]); if (then) then(); }; return line1(name, s); };
+const flip = (name, k) => { const b = swit(name), show = () => b.setAttribute('aria-checked', look[k]); b.onclick = () => { keep(k, !look[k]); show(); }; show(); return b; };
+const group = (...rows) => { const g = el('div', 'group'); g.append(...rows); return g; };
 // 지역 고르기와 현재 위치 버튼. 버튼이 켜져 있으면 앱을 열 때마다 따라감
-function placePick(then = weather) {
-  const box = el('div'), line = el('div', 'spot'), s = el('select'), b = el('button'), say = el('p', 'from'); s.id = 'place'; s.setAttribute('aria-label', '날씨 지역');
+function placePick(then = weather, rows = false) {
+  const box = el('div', rows ? 'group' : ''), line = el('div', 'spot'), s = el('select'), b = rows ? swit('현재 위치 따라가기') : el('button'), say = el('p', rows ? 'hint' : 'from'); s.id = 'place'; s.setAttribute('aria-label', '날씨 지역');
   for (const [area, list] of Object.entries(PLACES)) { const g = el('optgroup'); g.label = area; g.append(...list.map(([n]) => el('option', '', n))); s.append(g); }
-  b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 4L4 11l7 2 2 7z"/></svg>현재 위치';
-  const show = () => { s.value = place()[0]; b.setAttribute('aria-pressed', mem.get('here', false)); };
+  if (!rows) b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 4L4 11l7 2 2 7z"/></svg>현재 위치';
+  const show = () => { s.value = place()[0]; b.setAttribute(rows ? 'aria-checked' : 'aria-pressed', mem.get('here', false)); };
   b.onclick = async () => {
+    if (rows && mem.get('here', false)) { mem.set('here', false); return show(); }
+    if (rows) b.setAttribute('aria-checked', true);
     s.disabled = b.disabled = true; say.hidden = true;
     try { await locate(); say.hidden = true; show(); then(); } catch (e) {
-      say.hidden = false; say.textContent = e.far ? '가까운 지역을 찾지 못했어요. 목록에서 골라주세요.' : e.code === 1 ? (/iPhone|iPad/.test(navigator.userAgent) ? '위치 사용이 막혀 있어요. 폰 설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트에서 허용해주세요.' : '위치 사용이 막혀 있어요. 폰 설정에서 이 앱이나 브라우저의 위치를 허용해주세요.') : '위치를 찾지 못했어요. 잠시 뒤에 다시 눌러주세요.';
+      say.hidden = false; say.textContent = e.far ? '가까운 지역을 찾지 못했어요. 목록에서 골라주세요.' : e.code === 1 ? (/iPhone|iPad/.test(navigator.userAgent) ? '위치 사용이 막혀 있어요. 폰 설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트에서 허용해주세요.' : '위치 사용이 막혀 있어요. 폰 설정에서 이 앱이나 브라우저의 위치를 허용해주세요.') : '위치를 찾지 못했어요. 잠시 뒤에 다시 눌러주세요.'; show();
     }
     s.disabled = b.disabled = false;
   };
   s.onchange = () => { mem.set('here', false); mem.set('place', s.value); say.hidden = true; show(); then(); };
-  say.hidden = true; show(); line.append(s, b); box.append(line, say);
+  say.hidden = true; show();
+  if (rows) box.append(line1('지역', s), b, say); else { line.append(s, b); box.append(line, say); }
   return box;
 }
 // ---------- 아침 알림: 이 폰의 등록 코드를 만들어 보여줌 (보내는 일은 GitHub가 함) ----------
@@ -349,7 +359,7 @@ const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, 
 const codeOf = s => 'RE1.' + b64(new TextEncoder().encode(JSON.stringify([s.endpoint, b64(s.getKey('p256dh')), b64(s.getKey('auth'))])));
 async function pushBox(box, busy) {
   const say = t => el('p', 'hint', t), btn = (t, act, cls = 'act') => { const b = el('button', cls, t); b.onclick = act; return b; };
-  const sw = el('button', 'sw'); sw.setAttribute('role', 'switch'); sw.append(el('span', '', '아침 알림'), el('i'));
+  const sw = swit('아침 알림');
   const show = (on, ...rest) => { sw.setAttribute('aria-checked', on); sw.disabled = !sw.onclick; box.replaceChildren(sw, ...rest); };
   if (busy) return show(false, say(busy));
   if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return show(false, say('홈 화면에 추가한 뒤, 그 앱에서 켜주세요. 아이폰은 iOS 16.4 이상이어야 해요.'));
@@ -380,26 +390,39 @@ async function pushBox(box, busy) {
   if (sent) show(true, btn('등록 코드 보기', () => openCode('알림이 안 올 때만 이 코드를 다시 보내주세요.'), 'off'));
   else openCode(old && old !== code ? '등록 코드가 바뀌었어요. 새 코드를 다시 보내주세요.' : '마지막 한 단계예요. 코드를 복사해서 앱을 만든 사람에게 보내주세요.');
 }
-const pushPart = () => { const box = el('div', 'push'); pushBox(box, '확인하는 중…'); pushBox(box).catch(() => pushBox(box, '알림 상태를 확인하지 못했어요. 앱을 닫았다가 다시 열어주세요.')); return box; };
+const pushPart = () => { const box = el('div', 'push group'); pushBox(box, '확인하는 중…'); pushBox(box).catch(() => pushBox(box, '알림 상태를 확인하지 못했어요. 앱을 닫았다가 다시 열어주세요.')); return box; };
+// 사용법: 번호가 붙은 화면 사진과 그 번호의 설명
 const HELP = [
-  ['뉴스', '매일 아침 7시쯤 하루 한 번 바뀌어요. 일요일에는 한 주를 정리해 드려요.'],
-  ['요약', '옆으로 밀면 오늘의 경제 단어가 나와요. 지난 단어는 보관함의 단어장에 있어요.'],
-  ['지수', '누르면 전체 지수와 움직인 이유가 나와요.'],
-  ['기사', '옆으로 밀면 다음 기사로 가요. 위쪽 버튼으로 공유하거나 별표할 수 있어요.'],
-  ['기사 원문', '언론사 이름을 누르면 원문이 열려요. AI가 정리해서 틀릴 수 있으니 중요한 내용은 원문을 확인해주세요.'],
-  ['날씨', '누르면 지역을 바꿀 수 있어요. 현재 위치를 켜면 앱을 열 때마다 따라가요.'],
-  ['아침 알림', '설정에서 켠 뒤 나오는 코드를 앱을 알려준 사람에게 보내면 다음 날부터 와요.'],
-  ['저장', '별표와 설정은 내 폰에만 저장돼요. 앱을 지우면 사라져요.'],
+  ['첫 화면', 'help-home.webp', [['날씨', '누르면 자세히 보고 지역을 바꿔요.'], ['보관함', '지난 브리핑, 별표한 뉴스, 단어장이 있어요.'], ['설정', '알림, 화면, 뉴스 보기를 바꿔요.'], ['요약', '옆으로 밀면 오늘의 경제 단어가 나와요. 일요일에는 한 주를 정리해요.'], ['지수', '누르면 전체 지수와 움직인 이유가 나와요.'], ['분야', '빅뉴스부터 보고, 분야별로 골라 봐요.'], ['기사', '누르면 자세히 읽어요.']], '뉴스와 지수는 매일 아침 7시쯤 한 번 바뀌어요.'],
+  ['기사', 'help-read.webp', [['넘기기', '옆으로 밀면 다음 기사로 가요.'], ['공유', '친구에게 제목과 원문 링크를 보내요.'], ['별표', '다시 볼 뉴스를 보관함에 모아요.'], ['기사 원문', '언론사 이름을 누르면 원문이 열려요.'], ['다음', '마지막 빅뉴스에서는 나머지 뉴스도 이어서 볼 수 있어요.']], 'AI가 정리해서 틀릴 수 있으니 중요한 내용은 원문을 확인해주세요.'],
+  ['알림', 'help-push.webp', [['켜기', '스위치를 누르고 ‘허용’을 골라요.'], ['코드 보내기', '코드를 복사해 앱을 알려준 사람에게 보내요. 등록되면 다음 날부터 와요.']], '별표와 설정은 내 폰에만 저장돼요. 앱을 지우면 사라져요.'],
 ];
-// 사용법은 설정 안에서 펼치고 접기. 펼치면 내용이 보일 만큼만 살짝 내려감
+// 설정 안에서 펼치고 접기. 펼치면 내용이 보일 만큼만 살짝 내려감
 const helpPart = () => {
-  const d = el('details', 'help'), h = el('summary', '', '사용법'), box = $('sheet').firstElementChild;
+  const d = el('details', 'help'), h = el('summary', '', '사용법'), box = $('sheet').firstElementChild, tabs = el('div', 'seg'), body = el('div');
   h.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9.500l6 6 6-6"/></svg>');
-  d.append(h, ...HELP.flatMap(([t, x]) => [el('h4', '', t), el('p', '', tail(x))]));
-  d.ontoggle = () => { if (d.open) box.scrollBy({ top: Math.min(300, h.getBoundingClientRect().top - box.getBoundingClientRect().top), behavior: calm.matches ? 'auto' : 'smooth' }); };
+  const show = k => {
+    const [name, src, list, end] = HELP[k], img = el('img'), ol = el('ol');
+    img.src = src; img.alt = `${name} 화면에 번호를 붙인 사진`;
+    ol.append(...list.map(([t, x]) => { const li = el('li'); li.append(el('b', '', t), el('span', '', tail(x))); return li; }));
+    body.replaceChildren(img, ol, el('p', 'hint', tail(end)));
+    [...tabs.children].forEach((b, i) => { b.classList.toggle('on', i === k); b.setAttribute('aria-pressed', i === k); });
+  };
+  tabs.append(...HELP.map(([t], i) => { const b = el('button', '', t); b.onclick = () => show(i); return b; }));
+  d.append(h, tabs, body);
+  d.ontoggle = () => { if (!d.open) return; show(0); box.scrollBy({ top: Math.min(300, h.getBoundingClientRect().top - box.getBoundingClientRect().top), behavior: calm.matches ? 'auto' : 'smooth' }); };
   return d;
 };
-const openSet = () => sheet('설정', pushPart(), el('h3', '', '날씨 지역'), placePick(), el('h3', '', '화면 모드'), seg('theme', 'light', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정대로']], dress), el('h3', '', '글자 크기'), seg('size', 1, [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], dress), helpPart());
+const openSet = () => {
+  sheet('설정',
+    el('h3', '', '알림'), pushPart(),
+    el('h3', '', '화면'), group(pick('화면 모드', 'theme', [['light', '밝게'], ['dark', '어둡게'], ['auto', '폰 설정대로']]), pick('글자 크기', 'size', [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']], layRail)),
+    el('h3', '', '뉴스'), group(pick('처음 보이는 탭', 'first', ['빅뉴스', '경제', '해외', '사회'].map(t => [t, t]), () => { tab = look.first; more = false; drawList(); }), flip('제목 아래 설명', 'short')),
+    el('h3', '', '지수'), group(flip('자동으로 넘기기', 'roll'), pick('오르내림 색', 'tone', [['kr', '빨강 · 파랑'], ['us', '초록 · 빨강']])),
+    el('h3', '', '날씨'), placePick(weather, true),
+    el('h3', '', '도움말'), group(helpPart()));
+  $('shB').classList.add('set'); $('sheet').firstElementChild.scrollTop = 0;
+};
 $('bSet').onclick = openSet;
 function openWx() {
   const d = el('dl', 'wd'), w = shown && shown.name === place()[0] ? shown : null;
