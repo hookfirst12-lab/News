@@ -64,7 +64,7 @@ async function main() {
     const added = execFileSync('git', ['diff', '--name-only', '--diff-filter=A', BEFORE, 'HEAD', '--', 'data'], { encoding: 'utf8' }).split('\n');
     if (!added.includes(file)) return console.log('오늘 뉴스가 새로 생긴 게 아니라서 알림을 보내지 않았어요.');
     const news = JSON.parse(readFileSync(file, 'utf8'));
-    note = { title: news.week ? '이번 주 정리가 왔어요' : `${m}월 ${d}일 브리핑이 왔어요`, body: news.brief.line, tag: today };
+    note = { title: new Date(today + 'T00:00Z').getUTCDay() === 0 ? '이번 주 정리가 왔어요' : `${m}월 ${d}일 브리핑이 왔어요`, body: news.brief.line, tag: today };
   }
   if (!VAPID_KEY) throw new Error('Secrets에 VAPID_KEY가 없어요.');
   const phones = Object.keys(process.env).filter(k => /^PUSH_\d+$/.test(k) && process.env[k].trim() && (!only || k === 'PUSH_' + only)).sort((a, b) => a.slice(5) - b.slice(5));

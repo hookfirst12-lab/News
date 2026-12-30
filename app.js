@@ -15,7 +15,7 @@ const dayName = d => { const [y, m, n] = d.split('-').map(Number); return `${m}�
 const starSvg = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>';
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
 
-let news, days = [], tab = mem.get('first', '빅뉴스'), more = false, stars = mem.get('stars', []), seen = new Set(mem.get('seen', [])), queue = [], at = 0, from = null;
+let news, days = [], flow = null, span = 'week', tab = mem.get('first', '빅뉴스'), more = false, stars = mem.get('stars', []), seen = new Set(mem.get('seen', [])), queue = [], at = 0, from = null;
 const keyOf = x => x.date + ' ' + x.title;
 const isStar = x => stars.some(s => keyOf(s) === keyOf(x));
 function toggleStar(x) { stars = isStar(x) ? stars.filter(s => keyOf(s) !== keyOf(x)) : [x, ...stars]; mem.set('stars', stars); drawList(); }
@@ -78,6 +78,7 @@ $('sumN').onclick = () => $('sum').scrollTo({ left: sumAt() ? 0 : $('sum').clien
 // '29일 마감' → '12.29. Close' (브리핑 날짜보다 큰 날이면 지난달)
 const when = t => t.replace(/^(\d+)일\s*/, (_, d) => { const [, m, n] = news.date.split('-').map(Number); return `${+d > n ? m === 1 ? 12 : m - 1 : m}.${d}. `; }).replace('마감', 'Close').trim();
 
+const isSun = d => new Date(d + 'T00:00Z').getUTCDay() === 0;
 function draw() {
   $('day').textContent = dayName(news.date);
   const b = news.brief || { line: news.summary.join(' ') }; // 예전 모양으로 저장된 날도 읽을 수 있게
@@ -85,27 +86,35 @@ function draw() {
   const one = el('div', 'slide'), slides = [one], w = news.word;
   // 이름표는 두 장 모두 같은 자리, 내용은 남는 공간의 가운데
   const fill = (page, name, ...body) => { const mid = el('div', 'mid'); mid.append(...body); page.append(el('h3', '', name), mid); };
-  fill(one, news.week ? 'This week' : 'Bottom line', el('p', 'line', pair(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), tail(t)); return p; }));
-  if (news.week) { const go = el('button', 'all goWeek', '이번 주 자세히 보기'); go.onclick = openWeek; one.append(go); }
+  fill(one, isSun(news.date) ? 'This week' : 'Bottom line', el('p', 'line', pair(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), tail(t)); return p; }));
+  if (isSun(news.date)) { const go = el('button', 'all goWeek', '이번 주 자세히 보기'); go.onclick = () => { if (!flow) return; tab = '흐름'; span = 'week'; drawList(); toList(1e9); }; one.append(go); }
   if (w) { const two = el('div', 'slide'), all = el('button', 'all', '단어장 보기'); all.onclick = () => openBox('단어장'); fill(two, 'Word of the day', el('p', 'line', w.term), el('p', '', tail(w.mean)), el('p', '', tail(w.now))); two.append(all); slides.push(two); }
   $('sum').replaceChildren(...slides); $('sum').scrollLeft = 0; $('sumN').hidden = slides.length < 2; sumPage();
   layRail(); rail.x = 0; rail.v = 0; rail.rest = performance.now() + 1800;
   $('mk').setAttribute('aria-label', 'Markets. 눌러서 전체 지수와 움직인 이유 보기');
   const grid = el('dl'); grid.append(...news.market.map(m => { const d = el('div'), v = el('dd'); v.append(el('b', '', m.value), el('em', 'p' + m.dir, m.change)); const n = el('dt', '', m.name); n.append(el('small', '', when(m.at))); d.append(n, v); return d; }));
-  $('mv').replaceChildren(...(news.week ? [el('p', '', '한 주 동안 얼마나 변했는지 보여줘요.')] : []), grid, el('h3', '', '왜 움직였나요?'), ...news.moves.map(([w, t]) => { const p = el('p'); p.append(el('b', '', w), tail(t)); return p; }));
+  $('mv').replaceChildren(...(isSun(news.date) ? [el('p', '', '한 주 동안 얼마나 변했는지 보여줘요.')] : []), grid, el('h3', '', '왜 움직였나요?'), ...news.moves.map(([w, t]) => { const p = el('p'); p.append(el('b', '', w), tail(t)); return p; }));
   const stale = !DEMO && news.date !== korea() && news.date === days[0];
   $('late').hidden = !stale;
   $('late').textContent = stale ? `오늘 브리핑이 아직 올라오지 않았어요. ${dayName(news.date)} 브리핑을 보여드릴게요.` : '';
   $('foot').textContent = 'Summarized by AI from multiple news sources.';
-  drawList();
+  drawList(); getFlow();
+}
+// 흐름: 보고 있는 날짜까지 나온 것 중 가장 최근 것
+async function getFlow() {
+  const of = news;
+  try { const d = (await load('flows')).find(x => x <= of.date), got = d ? flow && flow.date === d ? flow : await load('flow-' + d) : null; if (news === of && got !== flow) { flow = got; drawList(); } }
+  catch { /* 못 받으면 탭을 안 보여줌 */ }
 }
 function drawList() {
-  $('tabs').replaceChildren(...['빅뉴스', '경제', '해외', '사회', ...(news.schedule.length ? ['일정'] : [])].map(t => { const b = el('button', t === tab ? 'on' : '', t); b.setAttribute('aria-pressed', t === tab); b.onclick = () => { const was = scrollY; tab = t; more = false; drawList(); toList(was); }; return b; }));
+  if (tab === '흐름' && !flow) tab = look.first;
+  $('tabs').replaceChildren(...['빅뉴스', '경제', '해외', '사회', ...(news.schedule.length ? ['일정'] : []), ...(flow ? ['흐름'] : [])].map(t => { const b = el('button', t === tab ? 'on' : '', t); b.setAttribute('aria-pressed', t === tab); b.onclick = () => { const was = scrollY; tab = t; more = false; drawList(); toList(was); }; return b; }));
   const all = news.items.map(x => ({ ...x, date: news.date })), big = Math.min(news.big || 4, all.length), home = tab === '빅뉴스';
   const list = home ? all.slice(0, more ? all.length : big) : all.filter(x => x.cat === tab); // 앞에서부터 중요한 순서
-  const out = tab === '일정' ? [] : list.map((x, i) => card(x, list, i, home ? all.slice(list.length) : []));
+  const out = tab === '일정' || tab === '흐름' ? [] : list.map((x, i) => card(x, list, i, home ? all.slice(list.length) : []));
   if (home && list.length < all.length) { const m = el('button', 'more', `다른 뉴스 ${all.length - list.length}개 더 보기`); m.onclick = () => { more = true; drawList(); }; out.push(m); }
   if (tab === '일정') out.push(plan());
+  if (tab === '흐름') out.push(trend());
   $('list').replaceChildren(...out);
   $('list').style.minHeight = home ? '' : `calc(100dvh - ${$('tabs').offsetHeight + $('foot').offsetHeight + stuck() + 60}px)`; // 소식이 적은 칸도 위까지 올라오게
 }
@@ -125,6 +134,26 @@ function plan() {
   }
   return box;
 }
+// 흐름: 기간을 고르면 한 줄 결론, 숫자 변화, 분야별 방향, 앞으로 볼 것
+const numOf = t => +t.replace(/[^\d.]/g, '');
+function moved(name, a, b) {
+  const x = numOf(a), y = numOf(b), rate = name.includes('금리'), v = +(name === '원/달러' ? y - x : rate ? y - x : (y / x - 1) * 100).toFixed(rate ? 2 : 1);
+  return el('em', 'p' + Math.sign(v), v ? (v > 0 ? '+' : '-') + Math.abs(v).toFixed(rate ? 2 : 1) + (name === '원/달러' ? '원' : rate ? '%p' : '%') : '그대로');
+}
+function trend() {
+  const box = el('div', 'flow'), p = flow[span], dot = d => d.replaceAll('-', '.').replace(/\.0/g, '.').slice(2) + '.';
+  const seg = el('div', 'seg');
+  seg.append(...[['week', '주간'], ['month', '월간'], ['half', '반년'], ['year', '연간']].map(([k, t]) => { const b = el('button', k === span ? 'on' : '', t); b.setAttribute('aria-pressed', k === span); b.onclick = () => { const was = scrollY; span = k; drawList(); toList(was); }; return b; }));
+  const part = (name, ...body) => { const s = el('section', 'plan'); s.append(el('h3', '', name), ...body); return s; };
+  const top = part(`${dot(p.from)} ~ ${dot(p.to)}`, el('p', 'big', pair(p.line)));
+  const nums = el('dl'); nums.append(...p.nums.map(([n, a, b]) => { const d = el('div'), v = el('dd'); v.append(el('small', '', a === b ? b : `${a} → ${b}`), moved(n, a, b)); d.append(el('dt', '', n), v); return d; }));
+  const ways = p.flows.map(([n, w, t]) => { const d = el('div', 'way'), h = el('h4', '', n); h.append(el('em', '', w)); d.append(h, el('p', '', tail(t))); return d; });
+  const src = el('p', 'refs'); src.append('참고한 기사 ');
+  p.sources.forEach((o, i) => { const u = safeUrl(o.url); if (!u) return; const a = el('a', '', o.name); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; src.append(i ? ', ' : '', a, o.en ? ' (영문)' : ''); });
+  const tales = (p.stories || []).map(x => { const d = el('section', 'wk'); d.append(el('h4', '', pair(x.title)), ...[['시작', x.start], ['지금', x.now], ['앞으로', x.next]].map(([h, t]) => { const q = el('p'); q.append(el('b', '', h), tail(t)); return q; })); return d; });
+  box.append(seg, top, part('방향', ...ways), part('숫자로 보면', nums), ...(tales.length ? [part('이번 주 큰 뉴스', ...tales)] : []), part('앞으로 볼 것', el('p', 'say', tail(p.next))), src);
+  return box;
+}
 function card(x, list, i, rest) {
   const c = el('div', 'card' + (seen.has(keyOf(x)) ? ' read' : '')), b = el('button');
   b.append(el('span', 'cat c' + x.cat, x.cat), el('h3', '', pair(x.title)), el('p', '', pair(x.short || x.why)));
@@ -134,10 +163,6 @@ function card(x, list, i, rest) {
 }
 
 // ---------- 자세히 보기: 옆으로 밀면 다음 소식 ----------
-function openWeek() {
-  sheet('이번 주 정리', ...news.week.map(x => { const d = el('section', 'wk'); d.append(el('h3', '', neat(x.title)), ...[['시작', x.start], ['지금', x.now], ['앞으로', x.next]].map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), tail(t)); return p; })); return d; }));
-  $('sheet').firstElementChild.scrollTop = 0;
-}
 function pageOf(x) {
   const p = el('article', 'page'), d = el('div'), part = (h, t) => t && d.append(el('h3', '', h), el('p', '', tail(t)));
   d.append(el('span', 'cat c' + x.cat, x.cat), el('h2', '', neat(x.title)));
@@ -398,7 +423,7 @@ async function pushBox(box, busy) {
 const pushPart = () => { const box = el('div', 'push group'); pushBox(box, '확인하는 중…'); pushBox(box).catch(() => pushBox(box, '알림 상태를 확인하지 못했어요. 앱을 닫았다가 다시 열어주세요.')); return box; };
 // 사용법: 번호가 붙은 화면 사진과 그 번호의 설명
 const HELP = [
-  ['첫 화면', 'help-home.webp', [['날씨', '누르면 자세히 보고 지역을 바꿔요.'], ['보관함', '지난 브리핑, 별표한 뉴스, 단어장이 있어요.'], ['설정', '알림, 화면, 뉴스 보기를 바꿔요.'], ['요약', '옆으로 밀면 오늘의 경제 단어가 나와요. 일요일에는 한 주를 정리해요.'], ['지수', '누르면 전체 지수와 움직인 이유가 나와요.'], ['분야', '빅뉴스부터 보고, 분야별로 골라 봐요.'], ['기사', '누르면 자세히 읽어요.']], '뉴스와 지수는 매일 아침 7시쯤 한 번 바뀌어요.'],
+  ['첫 화면', 'help-home.webp', [['날씨', '누르면 자세히 보고 지역을 바꿔요.'], ['보관함', '지난 브리핑, 별표한 뉴스, 단어장이 있어요.'], ['설정', '알림, 화면, 뉴스 보기를 바꿔요.'], ['요약', '옆으로 밀면 오늘의 경제 단어가 나와요. 일요일에는 한 주를 정리해요.'], ['지수', '누르면 전체 지수와 움직인 이유가 나와요.'], ['분야', '빅뉴스부터 보고, 분야별로 골라 봐요. 흐름에서는 주간부터 연간까지 경제가 어디로 가는지 봐요.'], ['기사', '누르면 자세히 읽어요.']], '뉴스와 지수는 매일 아침 7시쯤 한 번 바뀌어요.'],
   ['기사', 'help-read.webp', [['넘기기', '옆으로 밀면 다음 기사로 가요.'], ['공유', '친구에게 제목과 원문 링크를 보내요.'], ['별표', '다시 볼 뉴스를 보관함에 모아요.'], ['기사 원문', '언론사 이름을 누르면 원문이 열려요.'], ['다음', '마지막 빅뉴스에서는 나머지 뉴스도 이어서 볼 수 있어요.']], 'AI가 정리해서 틀릴 수 있으니 중요한 내용은 원문을 확인해주세요.'],
   ['알림', 'help-push.webp', [['켜기', '스위치를 누르고 ‘허용’을 골라요.'], ['코드 보내기', '코드를 복사해 앱을 알려준 사람에게 보내요. 등록되면 다음 날부터 와요.']], '별표와 설정은 내 폰에만 저장돼요. 앱을 지우면 사라져요.'],
 ];
