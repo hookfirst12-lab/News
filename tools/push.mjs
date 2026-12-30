@@ -67,7 +67,7 @@ async function main() {
     note = { title: `${m}월 ${d}일 브리핑이 왔어요`, body: news.brief.line, tag: today };
   }
   if (!VAPID_KEY) throw new Error('Secrets에 VAPID_KEY가 없어요.');
-  const phones = Object.keys(process.env).filter(k => /^PUSH_\d$/.test(k) && process.env[k].trim() && (!only || k === 'PUSH_' + only)).sort();
+  const phones = Object.keys(process.env).filter(k => /^PUSH_\d+$/.test(k) && process.env[k].trim() && (!only || k === 'PUSH_' + only)).sort((a, b) => a.slice(5) - b.slice(5));
   if (!phones.length) { console.log('등록된 폰이 없어요.'); if (only) process.exitCode = 1; return; }
   if (!only) for (let i = 0; i < 40; i++) { // 알림을 눌렀을 때 새 뉴스가 보이도록 앱 주소에 올라올 때까지 기다림
     try { if ((await (await fetch(`${SITE}data/index.json?t=${Date.now()}`, { cache: 'no-store' })).json())[0] === note.tag) break; } catch { /* 다시 확인 */ }
