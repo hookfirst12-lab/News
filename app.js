@@ -22,9 +22,11 @@ function toggleStar(x) { stars = isStar(x) ? stars.filter(s => keyOf(s) !== keyO
 function paintStar(b, x) { b.innerHTML = starSvg; b.classList.toggle('starred', isStar(x)); b.setAttribute('aria-pressed', isStar(x)); }
 
 // 가운뎃점(·)에서 줄이 어색하게 나뉘지 않도록 붙여 둠
-const neat = t => t.replace(/(\S)·(?=\S)/g, '$1\u2060·\u2060').replace(/([%°”’)\]])(?=[가-힣])/g, '$1\u2060'); // '5%로'도 나뉘지 않게
+const neat = t => t.replace(/(\S)·(?=\S)/g, '$1\u2060·\u2060').replace(/([%°”’)\]])(?=[가-힣])/g, '$1\u2060').replace(/(\d[만억조천]*) (?=[원명개])/g, '$1\u00a0'); // '5%로'도 나뉘지 않게
 // 마지막 줄에 한 글자만 남지 않도록 마지막 낱말을 붙여 둠
 const tail = t => t.replace(/\S+$/, w => w.length > 12 ? w : [...w].join('\u2060'));
+// 줄은 끝까지 채우되, 짧은 마지막 낱말 하나만 다음 줄에 남지 않게 앞 낱말과 붙임
+const pair = t => neat(t).replace(/ (\S{1,6})$/, '\u00a0$1');
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const stuck = () => parseFloat(getComputedStyle($('tabs')).top) || 0; // 탭이 멈춰 서는 높이
 // 탭을 누르면 화면은 그대로 두고, 이미 아래로 내려와 있을 때만 새 목록의 처음으로
@@ -80,7 +82,7 @@ function draw() {
   const one = el('div', 'slide'), slides = [one], w = news.word;
   // 이름표는 두 장 모두 같은 자리, 내용은 남는 공간의 가운데
   const fill = (page, name, ...body) => { const mid = el('div', 'mid'); mid.append(...body); page.append(el('h3', '', name), mid); };
-  fill(one, news.week ? 'This week' : 'Bottom line', el('p', 'line', neat(b.line).replace(/ (\S{1,6})$/, '\u00a0$1')), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), tail(t)); return p; }));
+  fill(one, news.week ? 'This week' : 'Bottom line', el('p', 'line', pair(b.line)), ...[['Look back', b.back], ['Think ahead', b.ahead]].filter(x => x[1]).map(([h, t]) => { const p = el('p'); p.append(el('b', '', h), tail(t)); return p; }));
   if (news.week) { const go = el('button', 'all goWeek', '이번 주 자세히 보기'); go.onclick = openWeek; one.append(go); }
   if (w) { const two = el('div', 'slide'), all = el('button', 'all', '단어장 보기'); all.onclick = () => openBox('단어장'); fill(two, 'Word of the day', el('p', 'line', w.term), el('p', '', tail(w.mean)), el('p', '', tail(w.now))); two.append(all); slides.push(two); }
   $('sum').replaceChildren(...slides); $('sum').scrollLeft = 0; $('sumN').hidden = slides.length < 2; sumPage();
@@ -122,7 +124,7 @@ function plan() {
 }
 function card(x, list, i, rest) {
   const c = el('div', 'card' + (seen.has(keyOf(x)) ? ' read' : '')), b = el('button');
-  b.append(el('span', 'cat c' + x.cat, x.cat), el('h3', '', neat(x.title)), el('p', '', neat(x.short || x.why)));
+  b.append(el('span', 'cat c' + x.cat, x.cat), el('h3', '', pair(x.title)), el('p', '', pair(x.short || x.why)));
   b.onclick = () => openRead(list, i, rest);
   c.append(b);
   return c;
