@@ -1,14 +1,9 @@
-# 새 뉴스 파일이 올라오면 등록된 폰으로 알림을 보내고, 아침 7시 11분까지 안 올라오면 PUSH_1에만 알려 줌. 열쇠와 폰 코드는 Secrets에만 있음
+# 새 뉴스 파일이 올라오면 등록된 폰으로 알림을 보냄. 열쇠와 폰 코드는 Secrets에만 있음
 name: 알림 보내기
 on:
   push:
     branches: [main]
     paths: ['data/20*.json']
-  schedule:
-    # 세계 표준시. 한국 시간으로 아침 7시 11분, 26분, 47분 (GitHub가 가끔 건너뛰어서 세 번)
-    - cron: '11 22 * * *'
-    - cron: '26 22 * * *'
-    - cron: '47 22 * * *'
   workflow_dispatch:
     inputs:
       phone:
@@ -30,7 +25,6 @@ jobs:
       - run: node tools/push.mjs
         env:
           BEFORE: ${{ github.event.before }}
-          WATCH: ${{ github.event_name == 'schedule' && '1' || '' }}
           TEST_PHONE: ${{ inputs.phone }}
           VAPID_KEY: ${{ secrets.VAPID_KEY }}
           PUSH_1: ${{ secrets.PUSH_1 }}

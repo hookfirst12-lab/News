@@ -2,7 +2,7 @@
 // 실행 기록은 누구나 볼 수 있으므로 폰 코드나 열쇠, 받는 주소는 절대 출력하지 않음
 import { createCipheriv, createECDH, createPrivateKey, hkdfSync, randomBytes, sign } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const SITE = 'https://hookfirst12-lab.github.io/News/';
@@ -52,15 +52,11 @@ async function send(phone, note, secret) {
 }
 
 async function main() {
-  const { VAPID_KEY, BEFORE, TEST_PHONE, WATCH } = process.env;
+  const { VAPID_KEY, BEFORE, TEST_PHONE } = process.env;
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), file = `data/${today}.json`, [, m, d] = today.split('-').map(Number);
   let note, only = Number(TEST_PHONE) || 0;
   if (only) note = { title: 'RECONOMY 시험 알림', body: '알림이 잘 와요. 이제 아침마다 알려드릴게요.' };
-  else if (WATCH) {
-    if (existsSync(file)) return console.log('오늘 브리핑이 올라와 있어요.');
-    only = 1;
-    note = { title: '오늘 브리핑이 아직 없어요', body: 'Claude에서 아침 작업이 멈췄는지 확인해주세요.', tag: 'watch' };
-  } else {
+  else {
     const added = execFileSync('git', ['diff', '--name-only', '--diff-filter=A', BEFORE, 'HEAD', '--', 'data'], { encoding: 'utf8' }).split('\n');
     if (!added.includes(file)) return console.log('오늘 뉴스가 새로 생긴 게 아니라서 알림을 보내지 않았어요.');
     const news = JSON.parse(readFileSync(file, 'utf8'));
